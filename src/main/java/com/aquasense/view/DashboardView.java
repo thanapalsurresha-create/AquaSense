@@ -1,0 +1,220 @@
+package com.aquasense.view;
+
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.GridLayout;
+import java.awt.event.ActionListener;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingConstants;
+
+/**
+ * Main Dashboard screen shown to the household after login.
+ * VIEW only: it displays values and exposes buttons. All logic is in DashboardController.
+ */
+public class DashboardView extends JFrame {
+    private static final Color PRIMARY = new Color(14, 116, 144);
+    private static final Color BACKGROUND = new Color(240, 249, 255);
+    private static final Color TEXT_DARK = new Color(15, 23, 42);
+    private static final Color TEXT_GREY = new Color(100, 116, 139);
+    private static final Color BORDER = new Color(226, 232, 240);
+
+    private final JLabel welcomeLabel = new JLabel();
+    private final JLabel usageValue = new JLabel("-");
+    private final JLabel billValue = new JLabel("-");
+    private final JLabel projectedValue = new JLabel("-");
+    private final JLabel projectedBillLabel = new JLabel(" ");
+    private final JLabel compareValue = new JLabel("-");
+    private final JLabel lastMonthLabel = new JLabel(" ");
+    private final JLabel alertLabel = new JLabel();
+    private final JPanel alertPanel = new JPanel(new BorderLayout());
+    private final JPanel chartArea = new JPanel(new BorderLayout());
+
+    private final JButton dashboardButton = createMenuButton("Dashboard");
+    private final JButton readingsButton = createMenuButton("Meter Readings");
+    private final JButton alertsButton = createMenuButton("Alert History");
+    private final JButton reportButton = createMenuButton("PDF Report");
+    private final JButton profileButton = createMenuButton("Profile");
+    private final JButton logoutButton = createMenuButton("Logout");
+
+    public DashboardView() {
+        setTitle("AquaSense - Smart Water Usage & Bill Predictor");
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setSize(1000, 680);
+        setLocationRelativeTo(null);
+        setContentPane(buildContent());
+    }
+
+    // ------------------------------------------------------------------ layout
+
+    private JPanel buildContent() {
+        JPanel root = new JPanel(new BorderLayout());
+        root.setBackground(BACKGROUND);
+        root.add(buildHeader(), BorderLayout.NORTH);
+        root.add(buildMenu(), BorderLayout.WEST);
+        root.add(buildMain(), BorderLayout.CENTER);
+        return root;
+    }
+
+    private JPanel buildHeader() {
+        JPanel header = new JPanel(new BorderLayout());
+        header.setBackground(PRIMARY);
+        header.setBorder(BorderFactory.createEmptyBorder(14, 20, 14, 20));
+        JLabel title = new JLabel("AquaSense");
+        title.setFont(new Font("SansSerif", Font.BOLD, 22));
+        title.setForeground(Color.WHITE);
+        welcomeLabel.setForeground(new Color(207, 250, 254));
+        welcomeLabel.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        header.add(title, BorderLayout.WEST);
+        header.add(welcomeLabel, BorderLayout.EAST);
+        return header;
+    }
+
+    private JPanel buildMenu() {
+        JPanel menu = new JPanel();
+        menu.setLayout(new BoxLayout(menu, BoxLayout.Y_AXIS));
+        menu.setBackground(Color.WHITE);
+        menu.setBorder(BorderFactory.createEmptyBorder(20, 12, 20, 12));
+        JButton[] buttons = {dashboardButton, readingsButton, alertsButton,
+                             reportButton, profileButton, logoutButton};
+        for (JButton button : buttons) {
+            menu.add(button);
+            menu.add(Box.createVerticalStrut(8));
+        }
+        return menu;
+    }
+
+    private JPanel buildMain() {
+        JPanel main = new JPanel(new BorderLayout(0, 14));
+        main.setBackground(BACKGROUND);
+        main.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+
+        // alert banner (hidden until showAlert is called)
+        alertPanel.setBackground(new Color(254, 226, 226));
+        alertPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(239, 68, 68)),
+                BorderFactory.createEmptyBorder(10, 14, 10, 14)));
+        alertLabel.setForeground(new Color(153, 27, 27));
+        alertLabel.setFont(new Font("SansSerif", Font.BOLD, 13));
+        alertPanel.add(alertLabel, BorderLayout.CENTER);
+        alertPanel.setVisible(false);
+
+        // 4 summary cards
+        JPanel cards = new JPanel(new GridLayout(1, 4, 12, 0));
+        cards.setOpaque(false);
+        cards.add(createCard("Usage This Month", usageValue, new JLabel("so far")));
+        cards.add(createCard("Estimated Bill So Far", billValue, new JLabel("based on tiered rates")));
+        cards.add(createCard("Projected Month-End", projectedValue, projectedBillLabel));
+        cards.add(createCard("vs Last Month", compareValue, lastMonthLabel));
+
+        JPanel top = new JPanel(new BorderLayout(0, 12));
+        top.setOpaque(false);
+        top.add(alertPanel, BorderLayout.NORTH);
+        top.add(cards, BorderLayout.CENTER);
+
+        // chart area (the JFreeChart panel is placed here later)
+        chartArea.setBackground(Color.WHITE);
+        chartArea.setBorder(BorderFactory.createLineBorder(BORDER));
+        JLabel placeholder = new JLabel("Monthly usage chart will appear here", SwingConstants.CENTER);
+        placeholder.setForeground(TEXT_GREY);
+        chartArea.add(placeholder, BorderLayout.CENTER);
+
+        main.add(top, BorderLayout.NORTH);
+        main.add(chartArea, BorderLayout.CENTER);
+        return main;
+    }
+
+    private JPanel createCard(String title, JLabel value, JLabel subtitle) {
+        JPanel card = new JPanel();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBackground(Color.WHITE);
+        card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(BORDER),
+                BorderFactory.createEmptyBorder(14, 14, 14, 14)));
+        JLabel titleLabel = new JLabel(title);
+        titleLabel.setForeground(TEXT_GREY);
+        titleLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        value.setForeground(TEXT_DARK);
+        value.setFont(new Font("SansSerif", Font.BOLD, 22));
+        subtitle.setForeground(TEXT_GREY);
+        subtitle.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        card.add(titleLabel);
+        card.add(Box.createVerticalStrut(6));
+        card.add(value);
+        card.add(Box.createVerticalStrut(4));
+        card.add(subtitle);
+        return card;
+    }
+
+    private static JButton createMenuButton(String text) {
+        JButton button = new JButton(text);
+        Dimension size = new Dimension(170, 38);
+        button.setMaximumSize(size);
+        button.setPreferredSize(size);
+        button.setAlignmentX(0f);
+        button.setFocusPainted(false);
+        button.setBackground(new Color(236, 254, 255));
+        button.setForeground(PRIMARY);
+        button.setFont(new Font("SansSerif", Font.BOLD, 13));
+        button.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        return button;
+    }
+
+    // ------------------------------------------------- methods for the controller
+
+    public void setWelcomeName(String name) {
+        welcomeLabel.setText("Welcome, " + name);
+    }
+
+    public void setUsageThisMonth(double m3) {
+        usageValue.setText(String.format("%.1f m³", m3));
+    }
+
+    public void setBillSoFar(double rm) {
+        billValue.setText(String.format("RM %.2f", rm));
+    }
+
+    public void setProjection(double projectedM3, double projectedBillRm) {
+        projectedValue.setText(String.format("%.1f m³", projectedM3));
+        projectedBillLabel.setText(String.format("est. bill RM %.2f", projectedBillRm));
+    }
+
+    public void setComparison(double percentChange, double lastMonthM3) {
+        String arrow = percentChange >= 0 ? "▲" : "▼";
+        compareValue.setText(String.format("%s %.0f%%", arrow, Math.abs(percentChange)));
+        compareValue.setForeground(percentChange > 0 ? new Color(220, 38, 38) : new Color(22, 163, 74));
+        lastMonthLabel.setText(String.format("last month %.1f m³", lastMonthM3));
+    }
+
+    public void showAlert(String message) {
+        alertLabel.setText("<html>⚠ " + message + "</html>");
+        alertPanel.setVisible(true);
+    }
+
+    public void hideAlert() {
+        alertPanel.setVisible(false);
+    }
+
+    /** Puts a chart (e.g. a JFreeChart ChartPanel) into the chart area. */
+    public void setChart(JPanel chartPanel) {
+        chartArea.removeAll();
+        chartArea.add(chartPanel, BorderLayout.CENTER);
+        chartArea.revalidate();
+        chartArea.repaint();
+    }
+
+    public void addDashboardListener(ActionListener l) { dashboardButton.addActionListener(l); }
+    public void addReadingsListener(ActionListener l) { readingsButton.addActionListener(l); }
+    public void addAlertsListener(ActionListener l) { alertsButton.addActionListener(l); }
+    public void addReportListener(ActionListener l) { reportButton.addActionListener(l); }
+    public void addProfileListener(ActionListener l) { profileButton.addActionListener(l); }
+    public void addLogoutListener(ActionListener l) { logoutButton.addActionListener(l); }
+}
