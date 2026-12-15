@@ -1,0 +1,394 @@
+package com.aquasense.controller;
+
+import com.aquasense.model.MeterReading;
+import com.aquasense.view.ReadingView;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import javax.swing.SwingUtilities;
+
+public class ReadingController {
+	
+	private final ReadingView view;
+    private final int userId;
+
+    // Temporary storage until ReadingDAO is ready
+    private final List<MeterReading> readings =
+            new ArrayList<>();
+
+    private int nextId = 1;
+
+    public ReadingController(ReadingView view, int userId) {
+
+        this.view = view;
+        this.userId = userId;
+
+        addButtonActions();
+        loadReadings("");
+    }
+
+    // Connect buttons to their functions
+    private void addButtonActions() {
+
+        view.addAddListener(e -> addReading());
+
+        view.addUpdateListener(e -> updateReading());
+
+        view.addDeleteListener(e -> deleteReading());
+
+        view.addSearchListener(e -> searchReading());
+
+        view.addRefreshListener(e -> {
+            view.clearSearch();
+            view.clearForm();
+            loadReadings("");
+        });
+
+        view.addClearListener(e -> view.clearForm());
+
+        view.addBackListener(e -> view.dispose());
+
+        view.getReadingTable()
+                .getSelectionModel()
+                .addListSelectionListener(e -> {
+
+                    if (!e.getValueIsAdjusting()) {
+                        selectReading();
+                    }
+                });
+    }
+
+    // ADD METER READING
+    private void addReading() {
+
+        try {
+
+            MeterReading reading = validateInput(-1);
+
+            reading.setReadingId(nextId++);
+
+            readings.add(reading);
+
+            view.clearSearch();
+            view.clearForm();
+
+            loadReadings("");
+
+            view.showMessage(
+                    "Meter reading added successfully!");
+
+        } catch (IllegalArgumentException e) {
+
+            view.showError(e.getMessage());
+        }
+    }
+
+    // VIEW METER READINGS
+    private void loadReadings(String keyword) {
+
+        view.getTableModel().setRowCount(0);
+
+        List<MeterReading> sortedReadings =
+                new ArrayList<>();
+
+        for (MeterReading reading : readings) {
+
+            if (reading.getUserId() == userId) {
+                sortedReadings.add(reading);
+            }
+        }
+
+        sortedReadings.sort(
+                Comparator.comparing(
+                        MeterReading::getReadingDate));
+
+        MeterReading previous = null;
+
+        for (MeterReading reading : sortedReadings) {
+
+            String usage = "-";
+
+            if (previous != null) {
+
+                double waterUsage =
+                        reading.getReadingValue()
+                        - previous.getReadingValue();
+
+                usage = String.format("%.2f", waterUsage);
+            }
+
+            if (keyword.isEmpty()
+                    || reading.getReadingDate()
+                    .toString().contains(keyword)) {
+
+                view.getTableModel().addRow(
+                        new Object[]{
+                                reading.getReadingId(),
+                                reading.getReadingDate(),
+                                String.format("%.2f",
+                                        reading.getReadingValue()),
+                                usage,
+                                reading.getNote()
+                        });
+            }
+
+            previous = reading;
+        }
+    }
+
+    // SEARCH METER READING
+    private void searchReading() {
+
+        String keyword = view.getSearchText();
+
+        loadReadings(keyword);
+
+        if (view.getTableModel().getRowCount() == 0) {
+
+            view.showMessage("No matching readings found.");
+        }
+    }
+
+    // UPDATE METER READING
+    private void updateReading() {
+
+        int selectedId = view.getSelectedReadingId();
+
+        if (selectedId == -1) {
+
+            view.showError(
+                    "Please select a reading to update.");
+
+            return;
+        }
+
+        try {
+
+            MeterReading updated =
+                    validateInput(selectedId);
+
+            MeterReading existing =
+                    findReading(selectedId);
+
+            if (existing == null) {
+
+                view.showError("Reading not found.");
+                return;
+            }
+
+            existing.setReadingDate(
+                    updated.getReadingDate());
+
+            existing.setReadingValue(
+                    updated.getReadingValue());
+
+            existing.setNote(updated.getNote());
+
+            view.clearSearch();
+            view.clearForm();
+
+            loadReadings("");
+
+            view.showMessage(
+                    "Meter reading updated successfully!");
+
+        } catch (IllegalArgumentException e) {
+
+            view.showError(e.getMessage());
+        }
+    }
+
+    // SOFT DELETE SIMULATION
+    private final List<MeterReading> deletedReadings =
+            new ArrayList<>();
+
+    private void deleteReading() {
+
+        int selectedId = view.getSelectedReadingId();
+
+        if (selectedId == -1) {
+
+            view.showError(
+                    "Please select a reading to delete.");
+
+            return;
+        }
+
+        if (!view.confirmDelete()) {
+            return;
+        }
+
+        MeterReading reading = findReading(selectedId);
+
+        if (reading == null) {
+
+            view.showError("Reading not found.");
+            return;
+        }
+
+        // Preserve deleted record in temporary storage
+        deletedReadings.add(reading);
+        readings.remove(reading);
+
+        view.clearSearch();
+        view.clearForm();
+
+        loadReadings("");
+
+        view.showMessage(
+                "Meter reading deleted successfully!");
+    }
+
+    // FIND READING BY ID
+    private MeterReading findReading(int readingId) {
+
+        for (MeterReading reading : readings) {
+
+            if (reading.getReadingId() == readingId
+                    && reading.getUserId() == userId) {
+
+                return reading;
+            }
+        }
+
+        return null;
+    }
+
+    // DISPLAY SELECTED RECORD IN FORM
+    private void selectReading() {
+
+        int selectedId = view.getSelectedReadingId();
+
+        if (selectedId == -1) {
+            return;
+        }
+
+        MeterReading reading = findReading(selectedId);
+
+        if (reading != null) {
+
+            view.setFormValues(
+                    reading.getReadingDate().toString(),
+                    Double.toString(
+                            reading.getReadingValue()),
+                    reading.getNote());
+        }
+    }
+
+    // INPUT VALIDATION
+    private MeterReading validateInput(int excludedId) {
+
+        String dateText = view.getReadingDate();
+        String valueText = view.getReadingValue();
+        String note = view.getNote();
+
+        if (dateText.isEmpty() || valueText.isEmpty()) {
+
+            throw new IllegalArgumentException(
+                    "Reading date and meter reading are required.");
+        }
+
+        LocalDate date;
+
+        try {
+
+            date = LocalDate.parse(dateText);
+
+        } catch (DateTimeParseException e) {
+
+            throw new IllegalArgumentException(
+                    "Invalid date. Use YYYY-MM-DD format.");
+        }
+
+        if (date.isAfter(LocalDate.now())) {
+
+            throw new IllegalArgumentException(
+                    "Reading date cannot be in the future.");
+        }
+
+        double value;
+
+        try {
+
+            value = Double.parseDouble(valueText);
+
+        } catch (NumberFormatException e) {
+
+            throw new IllegalArgumentException(
+                    "Meter reading must be a valid number.");
+        }
+
+        if (!Double.isFinite(value) || value < 0) {
+
+            throw new IllegalArgumentException(
+                    "Meter reading must be a valid non-negative number.");
+        }
+
+        if (value > 99999999.99) {
+
+            throw new IllegalArgumentException(
+                    "Meter reading exceeds the maximum value.");
+        }
+
+        if (note.length() > 255) {
+
+            throw new IllegalArgumentException(
+                    "Note cannot exceed 255 characters.");
+        }
+
+        for (MeterReading reading : readings) {
+
+            if (reading.getReadingId() == excludedId
+                    || reading.getUserId() != userId) {
+
+                continue;
+            }
+
+            if (reading.getReadingDate().equals(date)) {
+
+                throw new IllegalArgumentException(
+                        "A reading already exists for this date.");
+            }
+
+            if (reading.getReadingDate().isBefore(date)
+                    && value < reading.getReadingValue()) {
+
+                throw new IllegalArgumentException(
+                        "Meter reading cannot be lower "
+                        + "than an earlier reading.");
+            }
+
+            if (reading.getReadingDate().isAfter(date)
+                    && value > reading.getReadingValue()) {
+
+                throw new IllegalArgumentException(
+                        "Meter reading cannot be higher "
+                        + "than a later reading.");
+            }
+        }
+
+        return new MeterReading(
+                excludedId,
+                userId,
+                date,
+                value,
+                note);
+    }
+
+    // TEMPORARY MAIN METHOD FOR TESTING
+    public static void main(String[] args) {
+
+        SwingUtilities.invokeLater(() -> {
+
+            ReadingView view = new ReadingView();
+
+            new ReadingController(view, 2);
+
+            view.setVisible(true);
+        });
+    }
+
+}
