@@ -1,6 +1,7 @@
 package com.aquasense.controller;
 
 import com.aquasense.view.DashboardView;
+import com.aquasense.view.ReadingView;
 import java.awt.Color;
 import javax.swing.JOptionPane;
 import org.jfree.chart.ChartFactory;
@@ -89,7 +90,11 @@ public class DashboardController {
     /** Connects the menu buttons to actions. */
     private void addButtonActions() {
         view.addDashboardListener(e -> loadDashboard());
-        view.addReadingsListener(e -> comingSoon("Meter Readings"));
+        view.addReadingsListener(e -> {
+            ReadingView readingView = new ReadingView();
+            new ReadingController(readingView, 2);
+            readingView.setVisible(true);
+        });
         view.addAlertsListener(e -> comingSoon("Alert History"));
         view.addReportListener(e -> comingSoon("PDF Report"));
         view.addProfileListener(e -> comingSoon("Profile"));
