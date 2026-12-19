@@ -1,25 +1,24 @@
 package com.aquasense.controller;
 
-import com.aquasense.model.MeterReading;
-import com.aquasense.view.ReadingView;
-
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+
 import javax.swing.SwingUtilities;
+
+import com.aquasense.dao.ReadingDAO;
+import com.aquasense.model.MeterReading;
+import com.aquasense.view.ReadingView;
 
 public class ReadingController {
 	
 	private final ReadingView view;
     private final int userId;
 
-    // Temporary storage until ReadingDAO is ready
-    private final List<MeterReading> readings =
-            new ArrayList<>();
-
-    private int nextId = 1;
+    private final ReadingDAO readingDAO =
+            new ReadingDAO();
 
     public ReadingController(ReadingView view, int userId) {
 
@@ -68,9 +67,10 @@ public class ReadingController {
 
             MeterReading reading = validateInput(-1);
 
-            reading.setReadingId(nextId++);
-
-            readings.add(reading);
+            if (!readingDAO.addReading(reading)) {
+                view.showError("Failed to add meter reading.");
+                return;
+            }
 
             view.clearSearch();
             view.clearForm();
@@ -81,8 +81,9 @@ public class ReadingController {
                     "Meter reading added successfully!");
 
         } catch (IllegalArgumentException e) {
-
             view.showError(e.getMessage());
+        } catch (SQLException e) {
+            view.showError("Database error: " + e.getMessage());
         }
     }
 
@@ -91,16 +92,14 @@ public class ReadingController {
 
         view.getTableModel().setRowCount(0);
 
-        List<MeterReading> sortedReadings =
-                new ArrayList<>();
+        List<MeterReading> sortedReadings;
 
-        for (MeterReading reading : readings) {
-
-            if (reading.getUserId() == userId) {
-                sortedReadings.add(reading);
-            }
+        try {
+            sortedReadings = readingDAO.getAllReadings(userId);
+        } catch (SQLException e) {
+            view.showError("Database error: " + e.getMessage());
+            return;
         }
-
         sortedReadings.sort(
                 Comparator.comparing(
                         MeterReading::getReadingDate));
@@ -179,13 +178,10 @@ public class ReadingController {
                 return;
             }
 
-            existing.setReadingDate(
-                    updated.getReadingDate());
-
-            existing.setReadingValue(
-                    updated.getReadingValue());
-
-            existing.setNote(updated.getNote());
+            if (!readingDAO.updateReading(updated)) {
+                view.showError("Failed to update meter reading.");
+                return;
+            }
 
             view.clearSearch();
             view.clearForm();
@@ -196,14 +192,13 @@ public class ReadingController {
                     "Meter reading updated successfully!");
 
         } catch (IllegalArgumentException e) {
-
             view.showError(e.getMessage());
+        } catch (SQLException e) {
+            view.showError("Database error: " + e.getMessage());
         }
     }
 
-    // SOFT DELETE SIMULATION
-    private final List<MeterReading> deletedReadings =
-            new ArrayList<>();
+ // SOFT DELETE METER READING
 
     private void deleteReading() {
 
@@ -229,9 +224,15 @@ public class ReadingController {
             return;
         }
 
-        // Preserve deleted record in temporary storage
-        deletedReadings.add(reading);
-        readings.remove(reading);
+        try {
+            if (!readingDAO.deleteReading(selectedId, userId)) {
+                view.showError("Failed to delete meter reading.");
+                return;
+            }
+        } catch (SQLException e) {
+            view.showError("Database error: " + e.getMessage());
+            return;
+        }
 
         view.clearSearch();
         view.clearForm();
@@ -244,17 +245,12 @@ public class ReadingController {
 
     // FIND READING BY ID
     private MeterReading findReading(int readingId) {
-
-        for (MeterReading reading : readings) {
-
-            if (reading.getReadingId() == readingId
-                    && reading.getUserId() == userId) {
-
-                return reading;
-            }
+        try {
+            return readingDAO.findReading(readingId, userId);
+        } catch (SQLException e) {
+            view.showError("Database error: " + e.getMessage());
+            return null;
         }
-
-        return null;
     }
 
     // DISPLAY SELECTED RECORD IN FORM
@@ -279,7 +275,8 @@ public class ReadingController {
     }
 
     // INPUT VALIDATION
-    private MeterReading validateInput(int excludedId) {
+    private MeterReading validateInput(int excludedId)
+            throws SQLException {
 
         String dateText = view.getReadingDate();
         String valueText = view.getReadingValue();
@@ -339,7 +336,7 @@ public class ReadingController {
                     "Note cannot exceed 255 characters.");
         }
 
-        for (MeterReading reading : readings) {
+        for (MeterReading reading : readingDAO.getAllReadings(userId)) {
 
             if (reading.getReadingId() == excludedId
                     || reading.getUserId() != userId) {
