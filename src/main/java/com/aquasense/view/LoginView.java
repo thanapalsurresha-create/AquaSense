@@ -150,11 +150,4 @@ public class LoginView extends JFrame {
     public void addLoginListener(ActionListener l) { loginButton.addActionListener(l); }
     public void addGoRegisterListener(ActionListener l) { goRegisterButton.addActionListener(l); }
     
-    public static void main(String[] args) {
-        javax.swing.SwingUtilities.invokeLater(() -> {
-            LoginView login = new LoginView();
-            new com.aquasense.controller.UserController(login);
-            login.setVisible(true);
-        });
-    }
 }
