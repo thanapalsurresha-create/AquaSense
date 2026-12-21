@@ -2,6 +2,7 @@ package com.aquasense.controller;
 
 import com.aquasense.dao.DBConnection;
 import com.aquasense.model.User;
+import com.aquasense.view.AdminView;
 import com.aquasense.view.DashboardView;
 import com.aquasense.view.LoginView;
 import com.aquasense.view.RegisterView;
@@ -61,11 +62,19 @@ public class UserController {
             return;
         }
 
-        // Open DashboardView (later: route ADMIN users to AdminView)
+        // Open AdminView for ADMIN users, DashboardView for households
         loginView.dispose();
-        DashboardView dashboard = new DashboardView();
-        new DashboardController(dashboard, user.getFullName());
-        dashboard.setVisible(true);
+        if (user.isAdmin()) {
+            // Admin -> Admin screen
+            AdminView adminView = new AdminView();
+            new AdminController(adminView);
+            adminView.setVisible(true);
+        } else {
+            // Household -> Dashboard
+            DashboardView dashboard = new DashboardView();
+            new DashboardController(dashboard, user.getFullName());
+            dashboard.setVisible(true);
+        }
     }
 
     private void handleRegister() {
