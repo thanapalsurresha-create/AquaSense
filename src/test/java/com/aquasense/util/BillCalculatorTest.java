@@ -9,11 +9,41 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Tests for BillCalculator rules. */
+/** Tests for BillCalculator rules, using the sample Melaka tariff. */
 class BillCalculatorTest {
 
+    /** Melaka: 0-20 @ 0.80, 20-35 @ 1.40, 35+ @ 1.60 */
     private List<TariffRate> melakaRates() {
-        return new ArrayList<>();
+        List<TariffRate> rates = new ArrayList<>();
+        rates.add(new TariffRate(1, "Melaka", 0, 20.0, 0.80));
+        rates.add(new TariffRate(2, "Melaka", 20, 35.0, 1.40));
+        rates.add(new TariffRate(3, "Melaka", 35, null, 1.60));
+        return rates;
+    }
+
+    @Test
+    void bill_firstTierOnly() {
+        assertEquals(8.32, BillCalculator.calculateBill(10.4, melakaRates()), 0.001);
+    }
+
+    @Test
+    void bill_twoTiers() {
+        assertEquals(23.00, BillCalculator.calculateBill(25, melakaRates()), 0.001);
+    }
+
+    @Test
+    void bill_threeTiers() {
+        assertEquals(45.48, BillCalculator.calculateBill(40.3, melakaRates()), 0.001);
+    }
+
+    @Test
+    void bill_dashboardDemoFourM3() {
+        assertEquals(3.20, BillCalculator.calculateBill(4, melakaRates()), 0.001);
+    }
+
+    @Test
+    void noUsage_returnsZero() {
+        assertEquals(0, BillCalculator.calculateBill(0, melakaRates()), 0.001);
     }
 
     @Test
@@ -34,10 +64,5 @@ class BillCalculatorTest {
     @Test
     void percentChange_23To41() {
         assertEquals(79.6, BillCalculator.percentChange(41.3, 23.0), 0.1);
-    }
-
-    @Test
-    void noUsage_returnsZero() {
-        assertEquals(0, BillCalculator.calculateBill(0, melakaRates()), 0.001);
     }
 }
