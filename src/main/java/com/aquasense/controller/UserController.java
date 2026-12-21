@@ -72,7 +72,7 @@ public class UserController {
         } else {
             // Household -> Dashboard
             DashboardView dashboard = new DashboardView();
-            new DashboardController(dashboard, user.getFullName());
+            new DashboardController(dashboard, user.getFullName(), user.getUserId());
             dashboard.setVisible(true);
         }
     }

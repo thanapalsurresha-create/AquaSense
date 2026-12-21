@@ -1,10 +1,15 @@
 package com.aquasense.controller;
 
+import com.aquasense.dao.AlertDAO;
+import com.aquasense.model.Alert;
+import com.aquasense.view.AlertHistoryView;
 import com.aquasense.view.DashboardView;
 import com.aquasense.view.ReadingView;
 import com.aquasense.view.ReportView;
 import com.aquasense.view.UsageChartView;
 import java.awt.Color;
+import java.sql.SQLException;
+import java.time.LocalDate;
 import javax.swing.JOptionPane;
 import org.jfree.chart.ChartFactory;
 import org.jfree.chart.ChartPanel;
@@ -20,14 +25,25 @@ import org.jfree.data.category.DefaultCategoryDataset;
 public class DashboardController {
     private static final double ALERT_THRESHOLD = 1.30; // 30% higher than last month
 
+    private static final int DEMO_USER_ID = 2;          // "Demo Household" in aquasense.sql
+
     private final DashboardView view;
     private final String userName;
+    private final int userId;
+    private final AlertDAO alertDAO = new AlertDAO();
 
-    public DashboardController(DashboardView view, String userName) {
+    /** Used after login: shows the dashboard for this user. */
+    public DashboardController(DashboardView view, String userName, int userId) {
         this.view = view;
         this.userName = userName;
+        this.userId = userId;
         addButtonActions();
         loadDashboard();
+    }
+
+    /** Used for testing without login: shows the demo household. */
+    public DashboardController(DashboardView view, String userName) {
+        this(view, userName, DEMO_USER_ID);
     }
 
     /** Fills the dashboard with values. */
@@ -52,11 +68,33 @@ public class DashboardController {
             view.showAlert(String.format("High usage alert: projected %.1f m³ this month is much higher "
                     + "than last month (%.1f m³).<br>Please check for leaks or wastage.",
                     projectedUsage, lastMonthUsage));
+            saveAlertOncePerDay(projectedUsage, lastMonthUsage);
         } else {
             view.hideAlert();
         }
 
         showUsageChart();
+    }
+
+    /**
+     * Saves the high-usage alert to the database (for Alert History),
+     * but only once per day, so opening the dashboard again does not add duplicates.
+     */
+    private void saveAlertOncePerDay(double projectedUsage, double lastMonthUsage) {
+        try {
+            LocalDate today = LocalDate.now();
+            for (Alert old : alertDAO.getAlertsByUser(userId)) {
+                if (today.equals(old.getAlertDate())) {
+                    return;   // already saved today
+                }
+            }
+            String message = String.format("Projected %.1f m³ is much higher than last month (%.1f m³). "
+                    + "Check for leaks or wastage.", projectedUsage, lastMonthUsage);
+            alertDAO.addAlert(new Alert(0, userId, today, projectedUsage, lastMonthUsage, message));
+        } catch (SQLException ex) {
+            // Database not available: the alert banner still shows, it just isn't saved.
+            System.err.println("Could not save alert: " + ex.getMessage());
+        }
     }
 
     /** Builds the monthly usage bar chart and puts it on the dashboard. */
@@ -94,10 +132,15 @@ public class DashboardController {
         view.addDashboardListener(e -> loadDashboard());
         view.addReadingsListener(e -> {
             ReadingView readingView = new ReadingView();
-            new ReadingController(readingView, 2);
+            new ReadingController(readingView, userId);
             readingView.setVisible(true);
         });
-        view.addAlertsListener(e -> comingSoon("Alert History"));
+        // Alert History -> list of saved high-usage alerts
+        view.addAlertsListener(e -> {
+            AlertHistoryView alertView = new AlertHistoryView();
+            new AlertHistoryController(alertView, userId);
+            alertView.setVisible(true);
+        });
         // Usage Charts -> Wen's chart screen
         view.addChartsListener(e -> {
             UsageChartView chartView = new UsageChartView();
