@@ -40,6 +40,7 @@ public class DashboardView extends JFrame {
 
     private final JButton dashboardButton = createMenuButton("Dashboard");
     private final JButton readingsButton = createMenuButton("Meter Readings");
+    private final JButton chartsButton = createMenuButton("Usage Charts");
     private final JButton alertsButton = createMenuButton("Alert History");
     private final JButton reportButton = createMenuButton("PDF Report");
     private final JButton profileButton = createMenuButton("Profile");
@@ -83,7 +84,7 @@ public class DashboardView extends JFrame {
         menu.setLayout(new BoxLayout(menu, BoxLayout.Y_AXIS));
         menu.setBackground(Color.WHITE);
         menu.setBorder(BorderFactory.createEmptyBorder(20, 12, 20, 12));
-        JButton[] buttons = {dashboardButton, readingsButton, alertsButton,
+        JButton[] buttons = {dashboardButton, readingsButton, chartsButton, alertsButton,
                              reportButton, profileButton, logoutButton};
         for (JButton button : buttons) {
             menu.add(button);
@@ -213,6 +214,7 @@ public class DashboardView extends JFrame {
 
     public void addDashboardListener(ActionListener l) { dashboardButton.addActionListener(l); }
     public void addReadingsListener(ActionListener l) { readingsButton.addActionListener(l); }
+    public void addChartsListener(ActionListener l) { chartsButton.addActionListener(l); }
     public void addAlertsListener(ActionListener l) { alertsButton.addActionListener(l); }
     public void addReportListener(ActionListener l) { reportButton.addActionListener(l); }
     public void addProfileListener(ActionListener l) { profileButton.addActionListener(l); }

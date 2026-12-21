@@ -2,6 +2,8 @@ package com.aquasense.controller;
 
 import com.aquasense.view.DashboardView;
 import com.aquasense.view.ReadingView;
+import com.aquasense.view.ReportView;
+import com.aquasense.view.UsageChartView;
 import java.awt.Color;
 import javax.swing.JOptionPane;
 import org.jfree.chart.ChartFactory;
@@ -96,7 +98,19 @@ public class DashboardController {
             readingView.setVisible(true);
         });
         view.addAlertsListener(e -> comingSoon("Alert History"));
-        view.addReportListener(e -> comingSoon("PDF Report"));
+        // Usage Charts -> Wen's chart screen
+        view.addChartsListener(e -> {
+            UsageChartView chartView = new UsageChartView();
+            new ChartController(chartView);
+            chartView.setVisible(true);
+        });
+
+        // PDF Report -> Wen's report screen
+        view.addReportListener(e -> {
+            ReportView reportView = new ReportView();
+            new ReportController(reportView);
+            reportView.setVisible(true);
+        });
         view.addProfileListener(e -> comingSoon("Profile"));
         view.addLogoutListener(e -> {
             int choice = JOptionPane.showConfirmDialog(view, "Log out of AquaSense?",
