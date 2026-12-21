@@ -40,6 +40,28 @@ public class TariffDAO {
         return rates;
     }
 
+    // GET ALL ACTIVE TARIFF RATES (ADMIN)
+    public List<TariffRate> getAllRates()
+            throws SQLException {
+
+        List<TariffRate> rates = new ArrayList<>();
+
+        String sql = "SELECT * FROM tariff_rates "
+                + "WHERE is_deleted = 0 "
+                + "ORDER BY state ASC, min_usage ASC";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                rates.add(mapTariffRate(rs));
+            }
+        }
+
+        return rates;
+    }
+
     // ADD TARIFF RATE
     public boolean addRate(TariffRate rate)
             throws SQLException {

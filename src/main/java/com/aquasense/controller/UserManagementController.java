@@ -3,8 +3,11 @@ package com.aquasense.controller;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
+import java.sql.SQLException;
 import java.util.regex.Pattern;
 
+import com.aquasense.dao.UserDAO;
+import com.aquasense.model.User;
 import com.aquasense.view.UserManagementView;
 import com.aquasense.view.AdminView;
 
@@ -12,6 +15,7 @@ public class UserManagementController {
 
     private final UserManagementView view;
     private final AdminView adminView;
+    private final UserDAO userDAO = new UserDAO();
 
     public UserManagementController(
         UserManagementView view,
@@ -21,41 +25,49 @@ public class UserManagementController {
         this.view = view;
         this.adminView = adminView;
 
-        loadSampleUsers();
+        loadUsers();
         initializeListeners();
         updateStatistics();
     }
 
-    // Temporary sample data
-    private void loadSampleUsers() {
+    // Load all users from MySQL (active and deactivated)
+    private void loadUsers() {
 
         DefaultTableModel model = view.getTableModel();
 
         model.setRowCount(0);
 
-        model.addRow(new Object[]{
-            1, "Ali", "ali@gmail.com",
-            "Melaka", "Active"
-        });
+        try {
+            for (User user : userDAO.getUsersByStatus(true)) {
+                addUserRow(model, user, "Active");
+            }
 
-        model.addRow(new Object[]{
-            2, "Tan", "tan@gmail.com",
-            "Johor", "Active"
-        });
+            for (User user : userDAO.getUsersByStatus(false)) {
+                addUserRow(model, user, "Inactive");
+            }
 
-        model.addRow(new Object[]{
-            3, "Siti", "siti@gmail.com",
-            "Selangor", "Inactive"
-        });
+        } catch (SQLException e) {
 
-        model.addRow(new Object[]{
-            4, "Kumar", "kumar@gmail.com",
-            "Melaka", "Active"
-        });
+            JOptionPane.showMessageDialog(
+                view,
+                "Could not load users.\n" +
+                "Please make sure MySQL (XAMPP) is running.\n\n" +
+                e.getMessage(),
+                "Database Error",
+                JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
 
+    private void addUserRow(
+        DefaultTableModel model, User user, String status
+    ) {
         model.addRow(new Object[]{
-            5, "Lim", "lim@gmail.com",
-            "Penang", "Active"
+            user.getUserId(),
+            user.getFullName(),
+            user.getEmail(),
+            user.getState(),
+            status
         });
     }
 
@@ -128,6 +140,7 @@ public class UserManagementController {
         view.getSorter().setRowFilter(null);
         view.getUserTable().clearSelection();
 
+        loadUsers();
         updateStatistics();
     }
 
@@ -187,14 +200,50 @@ public class UserManagementController {
 
         if (choice == JOptionPane.YES_OPTION) {
 
-            model.setValueAt(newStatus, modelRow, 4);
-
-            updateStatistics();
-
-            JOptionPane.showMessageDialog(
-                view,
-                "User status updated successfully."
+            int userId = Integer.parseInt(
+                model.getValueAt(modelRow, 0).toString()
             );
+
+            try {
+                // Admin accounts cannot be deactivated (someone must manage the system)
+                User user = userDAO.findById(userId);
+
+                if (user != null && user.isAdmin()
+                        && newStatus.equals("Inactive")) {
+
+                    JOptionPane.showMessageDialog(
+                        view,
+                        "Admin accounts cannot be deactivated.",
+                        "Not Allowed",
+                        JOptionPane.WARNING_MESSAGE
+                    );
+
+                    return;
+                }
+
+                userDAO.setActive(
+                    userId, newStatus.equals("Active")
+                );
+
+                model.setValueAt(newStatus, modelRow, 4);
+
+                updateStatistics();
+
+                JOptionPane.showMessageDialog(
+                    view,
+                    "User status updated successfully."
+                );
+
+            } catch (SQLException e) {
+
+                JOptionPane.showMessageDialog(
+                    view,
+                    "Could not update user status.\n\n" +
+                    e.getMessage(),
+                    "Database Error",
+                    JOptionPane.ERROR_MESSAGE
+                );
+            }
         }
     }
 

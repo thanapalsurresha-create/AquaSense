@@ -1,46 +1,101 @@
-
 package com.aquasense.controller;
 
 import java.io.File;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
+import com.aquasense.dao.ReadingDAO;
+import com.aquasense.dao.TariffDAO;
+import com.aquasense.dao.UserDAO;
+import com.aquasense.model.MeterReading;
+import com.aquasense.model.TariffRate;
+import com.aquasense.model.User;
+import com.aquasense.util.BillCalculator;
+import com.aquasense.util.UsageAnalyzer;
 import com.aquasense.view.ReportView;
 import com.aquasense.util.PDFReportGenerator;
 
 public class ReportController {
 
+    private static final int DEMO_USER_ID = 2;   // "Demo Household" in aquasense.sql
+
     private final ReportView view;
 
-    // Temporary user information
-    private final String username = "Ali";
-    private final String state = "Melaka";
+    private final int userId;
 
-    // Sample monthly usage data
-    private final double[] monthlyUsage = {
-        17.0, 19.0, 20.0, 16.0,
-        22.0, 20.0, 18.0, 22.0,
-        19.0, 25.0, 21.0, 30.0
-    };
+    // User information (from the database)
+    private String username = "-";
+    private String state = "Melaka";
 
-    // Sample estimated bills
-    private final double[] monthlyBills = {
-        8.50, 9.50, 10.00, 8.00,
-        12.00, 10.00, 9.00, 12.00,
-        9.50, 15.00, 11.00, 20.00
-    };
+    // Monthly usage worked out from the user's meter readings
+    private Map<YearMonth, Double> monthlyUsage;
 
-    public ReportController(ReportView view) {
+    // Tariff blocks for the user's state
+    private List<TariffRate> rates = new ArrayList<>();
+
+    public ReportController(ReportView view, int userId) {
 
         this.view = view;
+        this.userId = userId;
+
+        loadData();
+
+        // Start on the current month
+        view.getCmbMonth().setSelectedIndex(
+            YearMonth.now().getMonthValue() - 1
+        );
 
         initializeListeners();
 
         displaySummary();
+    }
+
+    // Used for testing without login: shows the demo household
+    public ReportController(ReportView view) {
+        this(view, DEMO_USER_ID);
+    }
+
+    // Load user, readings and tariff rates from MySQL
+    private void loadData() {
+
+        monthlyUsage = new java.util.LinkedHashMap<>();
+
+        try {
+            User user = new UserDAO().findById(userId);
+
+            if (user != null) {
+                username = user.getFullName();
+                if (user.getState() != null) {
+                    state = user.getState();
+                }
+            }
+
+            List<MeterReading> readings =
+                new ReadingDAO().getAllReadings(userId);
+
+            monthlyUsage = UsageAnalyzer.monthlyUsage(readings);
+
+            rates = new TariffDAO().getRatesByState(state);
+
+        } catch (SQLException e) {
+
+            JOptionPane.showMessageDialog(
+                view,
+                "Could not load report data.\n" +
+                "Please make sure MySQL (XAMPP) is running.\n\n" +
+                e.getMessage(),
+                "Database Error",
+                JOptionPane.ERROR_MESSAGE
+            );
+        }
     }
 
     // Initialize button events
@@ -93,24 +148,29 @@ public class ReportController {
             view.getCmbYear().getSelectedItem();
     }
 
-    // Get current month usage
+    // Selected month as YearMonth
+    private YearMonth getSelectedYearMonth() {
+
+        return YearMonth.of(
+            getSelectedYear(),
+            getSelectedMonthIndex() + 1
+        );
+    }
+
+    // Get current month usage (0 if there are no readings for that month)
     private double getCurrentUsage() {
 
-        return monthlyUsage[getSelectedMonthIndex()];
+        return monthlyUsage.getOrDefault(
+            getSelectedYearMonth(), 0.0
+        );
     }
 
     // Get previous month usage
     private double getPreviousUsage() {
 
-        int index = getSelectedMonthIndex();
-
-        if (index == 0) {
-
-            // December 2025 sample baseline
-            return 16.0;
-        }
-
-        return monthlyUsage[index - 1];
+        return monthlyUsage.getOrDefault(
+            getSelectedYearMonth().minusMonths(1), 0.0
+        );
     }
 
     // Get previous month name
@@ -128,10 +188,12 @@ public class ReportController {
         );
     }
 
-    // Get estimated bill
+    // Get estimated bill (tiered rates for the user's state)
     private double getEstimatedBill() {
 
-        return monthlyBills[getSelectedMonthIndex()];
+        return BillCalculator.calculateBill(
+            getCurrentUsage(), rates
+        );
     }
 
     // Display report summary
@@ -211,7 +273,7 @@ public class ReportController {
         ));
 
         summary.append(
-            "Data Source: Sample Data\n\n"
+            "Data Source: AquaSense database (meter readings)\n\n"
         );
 
         summary.append(

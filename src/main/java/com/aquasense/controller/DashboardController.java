@@ -1,15 +1,34 @@
 package com.aquasense.controller;
 
 import com.aquasense.dao.AlertDAO;
+import com.aquasense.dao.ReadingDAO;
+import com.aquasense.dao.TariffDAO;
+import com.aquasense.dao.UserDAO;
 import com.aquasense.model.Alert;
+import com.aquasense.model.MeterReading;
+import com.aquasense.model.TariffRate;
+import com.aquasense.model.User;
+import com.aquasense.util.BillCalculator;
+import com.aquasense.util.UsageAnalyzer;
 import com.aquasense.view.AlertHistoryView;
 import com.aquasense.view.DashboardView;
+import com.aquasense.view.LoginView;
+import com.aquasense.view.ProfileView;
 import com.aquasense.view.ReadingView;
 import com.aquasense.view.ReportView;
 import com.aquasense.view.UsageChartView;
 import java.awt.Color;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import org.jfree.chart.ChartFactory;
 import org.jfree.chart.ChartPanel;
@@ -19,17 +38,22 @@ import org.jfree.chart.renderer.category.BarRenderer;
 import org.jfree.data.category.DefaultCategoryDataset;
 
 /**
- * Controls the Dashboard: gets the numbers and sends them to DashboardView.
- * DEMO VERSION: uses sample numbers. Later these come from ReadingDAO + the calculation classes.
+ * Controls the Dashboard: reads the user's meter readings and tariff rates from MySQL,
+ * calculates usage, bill and projection (BillCalculator), and sends the numbers to DashboardView.
  */
 public class DashboardController {
-    private static final double ALERT_THRESHOLD = 1.30; // 30% higher than last month
-
     private static final int DEMO_USER_ID = 2;          // "Demo Household" in aquasense.sql
+    private static final int CHART_MONTHS = 6;
+    private static final DateTimeFormatter MONTH_LABEL = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH);
+    private static final DateTimeFormatter DAY_LABEL = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
 
     private final DashboardView view;
-    private final String userName;
     private final int userId;
+    private String userName;
+
+    private final UserDAO userDAO = new UserDAO();
+    private final ReadingDAO readingDAO = new ReadingDAO();
+    private final TariffDAO tariffDAO = new TariffDAO();
     private final AlertDAO alertDAO = new AlertDAO();
 
     /** Used after login: shows the dashboard for this user. */
@@ -46,34 +70,65 @@ public class DashboardController {
         this(view, userName, DEMO_USER_ID);
     }
 
-    /** Fills the dashboard with values. */
+    /** Fills the dashboard with real values from the database. */
     public void loadDashboard() {
-        // ---- SAMPLE DATA (replace with real data later) ----
-        double usageSoFar = 10.4;      // m3 used this month so far
-        double billSoFar = 8.32;       // RM
-        double projectedUsage = 40.3;  // m3 by month end
-        double projectedBill = 45.48;  // RM
-        double lastMonthUsage = 23.0;  // m3
-        // -----------------------------------------------------
+        try {
+            User user = userDAO.findById(userId);
+            if (user != null) {
+                userName = user.getFullName();
+            }
+            String state = (user != null && user.getState() != null) ? user.getState() : "Melaka";
+            double baseline = (user != null) ? user.getBaselineUsage() : 0;
 
-        double percentChange = (projectedUsage - lastMonthUsage) / lastMonthUsage * 100;
+            List<MeterReading> readings = readingDAO.getAllReadings(userId);
+            List<TariffRate> rates = tariffDAO.getRatesByState(state);
 
-        view.setWelcomeName(userName);
-        view.setUsageThisMonth(usageSoFar);
-        view.setBillSoFar(billSoFar);
-        view.setProjection(projectedUsage, projectedBill);
-        view.setComparison(percentChange, lastMonthUsage);
+            // 1. usage this month so far
+            YearMonth thisMonth = YearMonth.now();
+            UsageAnalyzer.MonthSoFar soFar = UsageAnalyzer.usageSoFar(readings, thisMonth);
 
-        if (projectedUsage > lastMonthUsage * ALERT_THRESHOLD) {
-            view.showAlert(String.format("High usage alert: projected %.1f m³ this month is much higher "
-                    + "than last month (%.1f m³).<br>Please check for leaks or wastage.",
-                    projectedUsage, lastMonthUsage));
-            saveAlertOncePerDay(projectedUsage, lastMonthUsage);
-        } else {
-            view.hideAlert();
+            // 2. last month's usage (from readings, or the value given at registration)
+            Map<YearMonth, Double> monthly = UsageAnalyzer.monthlyUsage(readings);
+            double lastMonthUsage = monthly.getOrDefault(thisMonth.minusMonths(1), baseline);
+
+            // 3. bill so far, projection and projected bill (Piya's calculation rules)
+            double billSoFar = BillCalculator.calculateBill(soFar.usage, rates);
+            double projectedUsage = BillCalculator.projectMonthEnd(
+                    soFar.usage, soFar.daysCounted, thisMonth.lengthOfMonth());
+            double projectedBill = BillCalculator.calculateBill(projectedUsage, rates);
+            double percentChange = BillCalculator.percentChange(projectedUsage, lastMonthUsage);
+
+            // 4. show the numbers
+            view.setWelcomeName(userName);
+            view.setUsageThisMonth(soFar.usage);
+            view.setUsageNote(soFar.latestReadingDate == null
+                    ? "no reading yet this month"
+                    : "so far (up to " + soFar.latestReadingDate.format(DAY_LABEL) + ")");
+            view.setBillSoFar(billSoFar);
+            view.setBillNote(rates.isEmpty()
+                    ? "no tariff set for " + state
+                    : state + " tiered rates");
+            view.setProjection(projectedUsage, projectedBill);
+            view.setComparison(percentChange, lastMonthUsage);
+
+            // 5. high-usage alert
+            if (BillCalculator.isHighUsage(projectedUsage, lastMonthUsage)) {
+                view.showAlert(String.format("High usage alert: projected %.1f m³ this month is much higher "
+                        + "than last month (%.1f m³).<br>Please check for leaks or wastage.",
+                        projectedUsage, lastMonthUsage));
+                saveAlertOncePerDay(projectedUsage, lastMonthUsage);
+            } else {
+                view.hideAlert();
+            }
+
+            // 6. chart: last months + this month's projection
+            showUsageChart(monthly, thisMonth, projectedUsage);
+
+        } catch (SQLException ex) {
+            view.setWelcomeName(userName);
+            view.showError("Could not load your water data from the database.\n"
+                    + "Please make sure MySQL (XAMPP) is running.\n\n" + ex.getMessage());
         }
-
-        showUsageChart();
     }
 
     /**
@@ -98,19 +153,24 @@ public class DashboardController {
     }
 
     /** Builds the monthly usage bar chart and puts it on the dashboard. */
-    private void showUsageChart() {
-        // 1. The data: one bar per month (SAMPLE DATA, replace with real data later)
+    private void showUsageChart(Map<YearMonth, Double> monthly, YearMonth thisMonth, double projectedUsage) {
+        // 1. The data: one bar per month (finished months from readings, this month = projection)
         DefaultCategoryDataset data = new DefaultCategoryDataset();
-        data.addValue(21.5, "Usage (m³)", "Jul");
-        data.addValue(22.8, "Usage (m³)", "Aug");
-        data.addValue(20.9, "Usage (m³)", "Sep");
-        data.addValue(24.1, "Usage (m³)", "Oct");
-        data.addValue(23.0, "Usage (m³)", "Nov");
-        data.addValue(40.3, "Usage (m³)", "Dec*");
+        List<YearMonth> pastMonths = new ArrayList<>();
+        for (YearMonth month : monthly.keySet()) {
+            if (month.isBefore(thisMonth)) {
+                pastMonths.add(month);
+            }
+        }
+        int from = Math.max(0, pastMonths.size() - (CHART_MONTHS - 1));
+        for (YearMonth month : pastMonths.subList(from, pastMonths.size())) {
+            data.addValue(monthly.get(month), "Usage (m³)", month.format(MONTH_LABEL));
+        }
+        data.addValue(projectedUsage, "Usage (m³)", thisMonth.format(MONTH_LABEL) + "*");
 
         // 2. Make the bar chart: title, x-axis label, y-axis label, data
         JFreeChart chart = ChartFactory.createBarChart(
-                "Monthly Water Usage", "Month", "Usage (m³)", data);
+                "Monthly Water Usage  (* = projected)", "Month", "Usage (m³)", data);
 
         // 3. Make it look nice: white background, AquaSense blue bars
         CategoryPlot plot = chart.getCategoryPlot();
@@ -123,48 +183,71 @@ public class DashboardController {
         bars.setMaximumBarWidth(0.12);
         chart.removeLegend();
 
-        // 4. Put the chart inside the empty box on the dashboard
+        // 4. Put the chart inside the box on the dashboard
         view.setChart(new ChartPanel(chart));
     }
 
     /** Connects the menu buttons to actions. */
     private void addButtonActions() {
         view.addDashboardListener(e -> loadDashboard());
+
+        // Meter Readings -> Mimi's screen (dashboard refreshes when it closes)
         view.addReadingsListener(e -> {
             ReadingView readingView = new ReadingView();
             new ReadingController(readingView, userId);
+            refreshWhenClosed(readingView);
             readingView.setVisible(true);
         });
+
+        // Usage Charts -> Wen's chart screen
+        view.addChartsListener(e -> {
+            UsageChartView chartView = new UsageChartView();
+            new ChartController(chartView, userId);
+            chartView.setVisible(true);
+        });
+
         // Alert History -> list of saved high-usage alerts
         view.addAlertsListener(e -> {
             AlertHistoryView alertView = new AlertHistoryView();
             new AlertHistoryController(alertView, userId);
             alertView.setVisible(true);
         });
-        // Usage Charts -> Wen's chart screen
-        view.addChartsListener(e -> {
-            UsageChartView chartView = new UsageChartView();
-            new ChartController(chartView);
-            chartView.setVisible(true);
-        });
 
         // PDF Report -> Wen's report screen
         view.addReportListener(e -> {
             ReportView reportView = new ReportView();
-            new ReportController(reportView);
+            new ReportController(reportView, userId);
             reportView.setVisible(true);
         });
-        view.addProfileListener(e -> comingSoon("Profile"));
+
+        // Profile -> edit name, household size, state (dashboard refreshes when it closes)
+        view.addProfileListener(e -> {
+            ProfileView profileView = new ProfileView();
+            new ProfileController(profileView, userId);
+            refreshWhenClosed(profileView);
+            profileView.setVisible(true);
+        });
+
+        // Logout -> back to the Login screen
         view.addLogoutListener(e -> {
             int choice = JOptionPane.showConfirmDialog(view, "Log out of AquaSense?",
                     "Logout", JOptionPane.YES_NO_OPTION);
             if (choice == JOptionPane.YES_OPTION) {
                 view.dispose();
+                LoginView loginView = new LoginView();
+                new UserController(loginView);
+                loginView.setVisible(true);
             }
         });
     }
 
-    private void comingSoon(String feature) {
-        JOptionPane.showMessageDialog(view, feature + " - coming soon.");
+    /** Reloads the dashboard numbers after another window (readings, profile) is closed. */
+    private void refreshWhenClosed(JFrame window) {
+        window.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                loadDashboard();
+            }
+        });
     }
 }

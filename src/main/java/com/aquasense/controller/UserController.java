@@ -1,14 +1,11 @@
 package com.aquasense.controller;
 
-import com.aquasense.dao.DBConnection;
+import com.aquasense.dao.UserDAO;
 import com.aquasense.model.User;
 import com.aquasense.view.AdminView;
 import com.aquasense.view.DashboardView;
 import com.aquasense.view.LoginView;
 import com.aquasense.view.RegisterView;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import javax.swing.JOptionPane;
 
@@ -19,6 +16,7 @@ import javax.swing.JOptionPane;
 public class UserController {
     private static final String DEFAULT_ROLE = "HOUSEHOLD";
 
+    private final UserDAO userDAO = new UserDAO();
     private LoginView loginView;
     private RegisterView registerView;
 
@@ -147,42 +145,23 @@ public class UserController {
         }
     }
 
-    // ---- Temporary direct SQL methods (swap with Aida's UserDAO once pushed) ----
+    // ---- Database access through Aida's UserDAO ----
 
     private User authenticateUser(String email, String password) {
-        String sql = "SELECT * FROM users WHERE email = ? AND password = ? AND is_deleted = 0";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, email);
-            stmt.setString(2, password);
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    return new User(
-                            rs.getInt("user_id"),
-                            rs.getString("full_name"),
-                            rs.getString("email"),
-                            rs.getString("password"),
-                            rs.getString("role"),
-                            rs.getInt("household_size"),
-                            rs.getString("state"),
-                            rs.getDouble("baseline_usage")
-                    );
-                }
-            }
+        try {
+            return userDAO.login(email, password);
         } catch (SQLException ex) {
             ex.printStackTrace();
+            JOptionPane.showMessageDialog(loginView,
+                    "Cannot connect to the database. Please make sure MySQL (XAMPP) is running.",
+                    "Database Error", JOptionPane.ERROR_MESSAGE);
+            return null;
         }
-        return null;
     }
 
     private boolean emailExists(String email) {
-        String sql = "SELECT user_id FROM users WHERE email = ?";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, email);
-            try (ResultSet rs = stmt.executeQuery()) {
-                return rs.next();
-            }
+        try {
+            return userDAO.emailExists(email);
         } catch (SQLException ex) {
             ex.printStackTrace();
             return false;
@@ -190,18 +169,8 @@ public class UserController {
     }
 
     private boolean insertUser(User user) {
-        String sql = "INSERT INTO users (full_name, email, password, role, household_size, state, baseline_usage) "
-                   + "VALUES (?, ?, ?, ?, ?, ?, ?)";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, user.getFullName());
-            stmt.setString(2, user.getEmail());
-            stmt.setString(3, user.getPassword());
-            stmt.setString(4, user.getRole());
-            stmt.setInt(5, user.getHouseholdSize());
-            stmt.setString(6, user.getState());
-            stmt.setDouble(7, user.getBaselineUsage());
-            return stmt.executeUpdate() > 0;
+        try {
+            return userDAO.register(user);
         } catch (SQLException ex) {
             ex.printStackTrace();
             return false;

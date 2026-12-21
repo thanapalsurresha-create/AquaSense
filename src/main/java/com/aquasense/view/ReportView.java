@@ -103,10 +103,13 @@ public class ReportView extends JFrame {
 
         cmbMonth.setSelectedIndex(11);
 
-        // Available sample data year
-        Integer[] years = {2026};
+        // Last year and this year
+        int thisYear = java.time.Year.now().getValue();
+        Integer[] years = {thisYear - 1, thisYear};
 
         cmbYear = new JComboBox<>(years);
+
+        cmbYear.setSelectedItem(thisYear);
 
         btnViewSummary = createButton(
             "View Summary",

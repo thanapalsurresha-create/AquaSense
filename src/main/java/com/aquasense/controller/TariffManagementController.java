@@ -8,6 +8,9 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import java.sql.SQLException;
+import com.aquasense.dao.TariffDAO;
+import com.aquasense.model.TariffRate;
 import com.aquasense.view.AdminView;
 import com.aquasense.view.TariffManagementView;
 
@@ -16,7 +19,7 @@ public class TariffManagementController {
     private final TariffManagementView view;
     private final AdminView adminView;
 
-    private int nextTariffId = 7;
+    private final TariffDAO tariffDAO = new TariffDAO();
 
     public TariffManagementController(
         TariffManagementView view,
@@ -26,41 +29,65 @@ public class TariffManagementController {
         this.view = view;
         this.adminView = adminView;
 
-        loadSampleTariffs();
+        loadTariffs();
         initializeListeners();
         updateStatistics();
     }
 
-    // Temporary sample data
-    private void loadSampleTariffs() {
+    // Load all active tariff blocks from MySQL
+    private void loadTariffs() {
 
         DefaultTableModel model = view.getTableModel();
 
         model.setRowCount(0);
 
-        model.addRow(new Object[]{
-            1, "Melaka", 0.0, 20.0, 0.50
-        });
+        try {
+            for (TariffRate rate : tariffDAO.getAllRates()) {
 
-        model.addRow(new Object[]{
-            2, "Melaka", 20.0, 35.0, 1.00
-        });
+                Object maxValue = rate.getMaxUsage() == null
+                    ? "Unlimited"
+                    : rate.getMaxUsage();
 
-        model.addRow(new Object[]{
-            3, "Melaka", 35.0, "Unlimited", 1.50
-        });
+                model.addRow(new Object[]{
+                    rate.getTariffId(),
+                    rate.getState(),
+                    rate.getMinUsage(),
+                    maxValue,
+                    rate.getRatePerM3()
+                });
+            }
 
-        model.addRow(new Object[]{
-            4, "Johor", 0.0, 20.0, 0.80
-        });
+        } catch (SQLException e) {
+            showDatabaseError("load tariffs", e);
+        }
+    }
 
-        model.addRow(new Object[]{
-            5, "Johor", 20.0, 35.0, 1.80
-        });
+    // Turn validated form data into a TariffRate object
+    private TariffRate toTariffRate(int tariffId, Object[] data) {
 
-        model.addRow(new Object[]{
-            6, "Johor", 35.0, "Unlimited", 2.50
-        });
+        Double max = data[2] instanceof Double
+            ? (Double) data[2]
+            : null;   // "Unlimited"
+
+        return new TariffRate(
+            tariffId,
+            data[0].toString(),
+            (Double) data[1],
+            max,
+            (Double) data[3]
+        );
+    }
+
+    private void showDatabaseError(String action, SQLException e) {
+
+        JOptionPane.showMessageDialog(
+            view,
+            "Could not " + action + ".\n" +
+            "Please make sure MySQL (XAMPP) is running.\n\n" +
+            e.getMessage(),
+            "Database Error",
+            JOptionPane.ERROR_MESSAGE
+        );
     }
 
     // Initialize button events
@@ -152,6 +179,8 @@ public class TariffManagementController {
 
         view.getTxtSearch().setText("");
         view.getSorter().setRowFilter(null);
+
+        loadTariffs();
 
         clearFields();
         updateStatistics();
@@ -363,13 +392,14 @@ public class TariffManagementController {
             return;
         }
 
-        view.getTableModel().addRow(new Object[]{
-            nextTariffId++,
-            data[0],
-            data[1],
-            data[2],
-            data[3]
-        });
+        try {
+            tariffDAO.addRate(toTariffRate(0, data));
+        } catch (SQLException e) {
+            showDatabaseError("add the tariff", e);
+            return;
+        }
+
+        loadTariffs();
 
         view.getTxtSearch().setText("");
         view.getSorter().setRowFilter(null);
@@ -414,12 +444,18 @@ public class TariffManagementController {
             return;
         }
 
-        DefaultTableModel model = view.getTableModel();
+        int tariffId = Integer.parseInt(
+            view.getTableModel().getValueAt(row, 0).toString()
+        );
 
-        model.setValueAt(data[0], row, 1);
-        model.setValueAt(data[1], row, 2);
-        model.setValueAt(data[2], row, 3);
-        model.setValueAt(data[3], row, 4);
+        try {
+            tariffDAO.updateRate(toTariffRate(tariffId, data));
+        } catch (SQLException e) {
+            showDatabaseError("update the tariff", e);
+            return;
+        }
+
+        loadTariffs();
 
         updateStatistics();
         clearFields();
@@ -454,7 +490,19 @@ public class TariffManagementController {
 
         if (choice == JOptionPane.YES_OPTION) {
 
-            view.getTableModel().removeRow(row);
+            int tariffId = Integer.parseInt(
+                view.getTableModel().getValueAt(row, 0).toString()
+            );
+
+            try {
+                // soft delete: the row stays in MySQL with is_deleted = 1
+                tariffDAO.softDelete(tariffId);
+            } catch (SQLException e) {
+                showDatabaseError("delete the tariff", e);
+                return;
+            }
+
+            loadTariffs();
 
             updateStatistics();
             clearFields();

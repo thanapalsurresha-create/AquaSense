@@ -34,6 +34,8 @@ public class DashboardView extends JFrame {
     private final JLabel projectedBillLabel = new JLabel(" ");
     private final JLabel compareValue = new JLabel("-");
     private final JLabel lastMonthLabel = new JLabel(" ");
+    private final JLabel usageNoteLabel = new JLabel("so far");
+    private final JLabel billNoteLabel = new JLabel("based on tiered rates");
     private final JLabel alertLabel = new JLabel();
     private final JPanel alertPanel = new JPanel(new BorderLayout());
     private final JPanel chartArea = new JPanel(new BorderLayout());
@@ -111,8 +113,8 @@ public class DashboardView extends JFrame {
         // 4 summary cards
         JPanel cards = new JPanel(new GridLayout(1, 4, 12, 0));
         cards.setOpaque(false);
-        cards.add(createCard("Usage This Month", usageValue, new JLabel("so far")));
-        cards.add(createCard("Estimated Bill So Far", billValue, new JLabel("based on tiered rates")));
+        cards.add(createCard("Usage This Month", usageValue, usageNoteLabel));
+        cards.add(createCard("Estimated Bill So Far", billValue, billNoteLabel));
         cards.add(createCard("Projected Month-End", projectedValue, projectedBillLabel));
         cards.add(createCard("vs Last Month", compareValue, lastMonthLabel));
 
@@ -177,6 +179,21 @@ public class DashboardView extends JFrame {
 
     public void setUsageThisMonth(double m3) {
         usageValue.setText(String.format("%.1f m³", m3));
+    }
+
+    /** Small grey text under "Usage This Month", e.g. "so far (up to 3 Dec)". */
+    public void setUsageNote(String text) {
+        usageNoteLabel.setText(text);
+    }
+
+    /** Small grey text under "Estimated Bill So Far", e.g. "Melaka tiered rates". */
+    public void setBillNote(String text) {
+        billNoteLabel.setText(text);
+    }
+
+    public void showError(String message) {
+        javax.swing.JOptionPane.showMessageDialog(this, message, "Error",
+                javax.swing.JOptionPane.ERROR_MESSAGE);
     }
 
     public void setBillSoFar(double rm) {

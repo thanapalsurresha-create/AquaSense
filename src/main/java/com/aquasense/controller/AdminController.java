@@ -4,6 +4,7 @@ package com.aquasense.controller;
 import javax.swing.JOptionPane;
 
 import com.aquasense.view.AdminView;
+import com.aquasense.view.LoginView;
 import com.aquasense.view.UserManagementView;
 import com.aquasense.view.TariffManagementView;
 
@@ -73,6 +74,11 @@ public class AdminController {
         if (choice == JOptionPane.YES_OPTION) {
 
             view.dispose();
+
+            // Back to the Login screen
+            LoginView loginView = new LoginView();
+            new UserController(loginView);
+            loginView.setVisible(true);
         }
     }
 }

@@ -173,7 +173,7 @@ public class TariffManagementView extends JFrame {
             "Melaka",
             "Negeri Sembilan",
             "Pahang",
-            "Penang",
+            "Pulau Pinang",
             "Perak",
             "Perlis",
             "Sabah",

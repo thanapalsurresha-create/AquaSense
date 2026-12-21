@@ -97,7 +97,7 @@ public class PDFReportGenerator {
                 ));
 
                 document.add(new Paragraph(
-                    "Data Source: Sample Data", normalFont
+                    "Data Source: AquaSense database (meter readings)", normalFont
                 ));
 
                 // Usage summary section
