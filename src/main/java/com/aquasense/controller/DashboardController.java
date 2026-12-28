@@ -44,6 +44,7 @@ import org.jfree.data.category.DefaultCategoryDataset;
 public class DashboardController {
     private static final int DEMO_USER_ID = 2;          // "Demo Household" in aquasense.sql
     private static final int CHART_MONTHS = 6;
+    private static final String DEFAULT_STATE = "Melaka";
     private static final DateTimeFormatter MONTH_LABEL = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH);
     private static final DateTimeFormatter DAY_LABEL = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
 
@@ -77,11 +78,17 @@ public class DashboardController {
             if (user != null) {
                 userName = user.getFullName();
             }
-            String state = (user != null && user.getState() != null) ? user.getState() : "Melaka";
+            String state = (user != null && user.getState() != null) ? user.getState() : DEFAULT_STATE;
             double baseline = (user != null) ? user.getBaselineUsage() : 0;
 
             List<MeterReading> readings = readingDAO.getAllReadings(userId);
             List<TariffRate> rates = tariffDAO.getRatesByState(state);
+            String billNote = state + " tiered rates";
+            if (rates.isEmpty()) {
+                // no tariff added for this state yet: use the default (Melaka) rates
+                rates = tariffDAO.getRatesByState(DEFAULT_STATE);
+                billNote = DEFAULT_STATE + " rates (default)";
+            }
 
             // 1. usage this month so far
             YearMonth thisMonth = YearMonth.now();
@@ -101,18 +108,25 @@ public class DashboardController {
             // 4. show the numbers
             view.setWelcomeName(userName);
             view.setUsageThisMonth(soFar.usage);
-            view.setUsageNote(soFar.latestReadingDate == null
-                    ? "no reading yet this month"
-                    : "so far (up to " + soFar.latestReadingDate.format(DAY_LABEL) + ")");
+            boolean hasReadingThisMonth = soFar.latestReadingDate != null;
+            if (readings.isEmpty()) {
+                view.setUsageNote("add your first meter reading");
+            } else if (!hasReadingThisMonth) {
+                view.setUsageNote("no reading yet this month");
+            } else {
+                view.setUsageNote("so far (up to " + soFar.latestReadingDate.format(DAY_LABEL) + ")");
+            }
             view.setBillSoFar(billSoFar);
-            view.setBillNote(rates.isEmpty()
-                    ? "no tariff set for " + state
-                    : state + " tiered rates");
+            view.setBillNote(billNote);
             view.setProjection(projectedUsage, projectedBill);
-            view.setComparison(percentChange, lastMonthUsage);
+            if (hasReadingThisMonth) {
+                view.setComparison(percentChange, lastMonthUsage);
+            } else {
+                view.setComparisonUnavailable(lastMonthUsage);
+            }
 
-            // 5. high-usage alert
-            if (BillCalculator.isHighUsage(projectedUsage, lastMonthUsage)) {
+            // 5. high-usage alert (only when there is data for this month)
+            if (hasReadingThisMonth && BillCalculator.isHighUsage(projectedUsage, lastMonthUsage)) {
                 view.showAlert(String.format("High usage alert: projected %.1f m³ this month is much higher "
                         + "than last month (%.1f m³).<br>Please check for leaks or wastage.",
                         projectedUsage, lastMonthUsage));
@@ -166,7 +180,9 @@ public class DashboardController {
         for (YearMonth month : pastMonths.subList(from, pastMonths.size())) {
             data.addValue(monthly.get(month), "Usage (m³)", month.format(MONTH_LABEL));
         }
-        data.addValue(projectedUsage, "Usage (m³)", thisMonth.format(MONTH_LABEL) + "*");
+        if (projectedUsage > 0 || !pastMonths.isEmpty()) {
+            data.addValue(projectedUsage, "Usage (m³)", thisMonth.format(MONTH_LABEL) + "*");
+        }
 
         // 2. Make the bar chart: title, x-axis label, y-axis label, data
         JFreeChart chart = ChartFactory.createBarChart(
@@ -174,6 +190,7 @@ public class DashboardController {
 
         // 3. Make it look nice: white background, AquaSense blue bars
         CategoryPlot plot = chart.getCategoryPlot();
+        plot.setNoDataMessage("No usage yet - add your meter readings to see the chart");
         plot.setBackgroundPaint(Color.WHITE);
         plot.setRangeGridlinePaint(new Color(226, 232, 240));
         BarRenderer bars = (BarRenderer) plot.getRenderer();
@@ -227,6 +244,9 @@ public class DashboardController {
             refreshWhenClosed(profileView);
             profileView.setVisible(true);
         });
+
+        // How to Use -> step-by-step guide
+        view.addHelpListener(e -> view.showHelp());
 
         // Logout -> back to the Login screen
         view.addLogoutListener(e -> {

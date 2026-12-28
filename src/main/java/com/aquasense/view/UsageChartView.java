@@ -46,7 +46,7 @@ public class UsageChartView extends JFrame {
         JPanel headerPanel = new JPanel(new BorderLayout());
 
         headerPanel.setBackground(
-            new Color(25, 75, 110)
+            new Color(14, 116, 144)
         );
 
         headerPanel.setBorder(
@@ -129,11 +129,11 @@ public class UsageChartView extends JFrame {
         cmbPeriod.setSelectedIndex(1);
 
         btnLineChart = createButton(
-            "Line Chart", new Color(25, 75, 110)
+            "Line Chart", new Color(14, 116, 144)
         );
 
         btnBarChart = createButton(
-            "Bar Chart", new Color(25, 75, 110)
+            "Bar Chart", new Color(14, 116, 144)
         );
 
         btnRefresh = createButton(
@@ -225,7 +225,7 @@ public class UsageChartView extends JFrame {
         );
 
         value.setForeground(
-            new Color(25, 75, 110)
+            new Color(14, 116, 144)
         );
 
         panel.add(titleLabel, BorderLayout.NORTH);
@@ -321,7 +321,7 @@ public class UsageChartView extends JFrame {
         } else {
 
             lblUsageDifference.setForeground(
-                new Color(25, 75, 110)
+                new Color(14, 116, 144)
             );
         }
     }

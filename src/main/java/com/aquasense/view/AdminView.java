@@ -25,7 +25,7 @@ public class AdminView extends JFrame {
 
         // Header
         JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setBackground(new Color(25, 75, 110));
+        headerPanel.setBackground(new Color(14, 116, 144));
         headerPanel.setBorder(
             BorderFactory.createEmptyBorder(20, 25, 20, 25)
         );
@@ -107,7 +107,7 @@ public class AdminView extends JFrame {
 
         button.setFont(new Font("Arial", Font.PLAIN, 16));
         button.setBackground(Color.WHITE);
-        button.setForeground(new Color(25, 75, 110));
+        button.setForeground(new Color(14, 116, 144));
         button.setFocusPainted(false);
 
         button.setBorder(

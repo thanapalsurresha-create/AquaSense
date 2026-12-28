@@ -38,7 +38,7 @@ public class UserManagementView extends JFrame {
 
         // Header
         JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setBackground(new Color(25, 75, 110));
+        headerPanel.setBackground(new Color(14, 116, 144));
         headerPanel.setBorder(
             BorderFactory.createEmptyBorder(20, 25, 20, 25)
         );
@@ -73,7 +73,7 @@ public class UserManagementView extends JFrame {
 
         statsPanel.add(createStatsCard(
             "Total Users", lblTotalUsers,
-            new Color(25, 75, 110)
+            new Color(14, 116, 144)
         ));
 
         statsPanel.add(createStatsCard(
@@ -93,7 +93,7 @@ public class UserManagementView extends JFrame {
         txtSearch = new JTextField(25);
 
         btnSearch = createButton(
-            "Search", new Color(25, 75, 110)
+            "Search", new Color(14, 116, 144)
         );
 
         btnRefresh = createButton(

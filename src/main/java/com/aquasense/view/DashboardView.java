@@ -46,6 +46,7 @@ public class DashboardView extends JFrame {
     private final JButton alertsButton = createMenuButton("Alert History");
     private final JButton reportButton = createMenuButton("PDF Report");
     private final JButton profileButton = createMenuButton("Profile");
+    private final JButton helpButton = createMenuButton("How to Use");
     private final JButton logoutButton = createMenuButton("Logout");
 
     public DashboardView() {
@@ -87,7 +88,7 @@ public class DashboardView extends JFrame {
         menu.setBackground(Color.WHITE);
         menu.setBorder(BorderFactory.createEmptyBorder(20, 12, 20, 12));
         JButton[] buttons = {dashboardButton, readingsButton, chartsButton, alertsButton,
-                             reportButton, profileButton, logoutButton};
+                             reportButton, profileButton, helpButton, logoutButton};
         for (JButton button : buttons) {
             menu.add(button);
             menu.add(Box.createVerticalStrut(8));
@@ -212,6 +213,39 @@ public class DashboardView extends JFrame {
         lastMonthLabel.setText(String.format("last month %.1f m³", lastMonthM3));
     }
 
+    /** Used when there is no reading this month yet, so a comparison is not possible. */
+    public void setComparisonUnavailable(double lastMonthM3) {
+        compareValue.setText("–");
+        compareValue.setForeground(new Color(100, 116, 139));
+        lastMonthLabel.setText(String.format("last month %.1f m³", lastMonthM3));
+    }
+
+    /** Shows the step-by-step guide for new users. */
+    public void showHelp() {
+        String guide = "<html><body style='width:380px'>"
+            + "<h2>How to use AquaSense</h2>"
+            + "<b>1. Add your meter readings</b><br>"
+            + "Click <b>Meter Readings</b>, type the date and the number on your water meter, "
+            + "then click <b>Add Reading</b>. Add one reading at the start of the month, "
+            + "then add more during the month (for example every week).<br><br>"
+            + "<b>2. Check your dashboard</b><br>"
+            + "The Dashboard shows how much water you used this month, your bill so far, "
+            + "and the <b>projected</b> usage and bill at month end.<br><br>"
+            + "<b>3. Watch for alerts</b><br>"
+            + "If your projected usage is more than 30% above last month, a red alert appears. "
+            + "Check for leaks or wastage. Past alerts are in <b>Alert History</b>.<br><br>"
+            + "<b>4. See your trend</b><br>"
+            + "<b>Usage Charts</b> shows your monthly usage as a line or bar chart.<br><br>"
+            + "<b>5. Get a report</b><br>"
+            + "<b>PDF Report</b> shows a monthly summary and lets you save it as a PDF.<br><br>"
+            + "<b>6. Keep your profile updated</b><br>"
+            + "<b>Profile</b> lets you change your name, household size and state "
+            + "(your state decides the water tariff)."
+            + "</body></html>";
+        javax.swing.JOptionPane.showMessageDialog(this, guide, "How to Use AquaSense",
+                javax.swing.JOptionPane.INFORMATION_MESSAGE);
+    }
+
     public void showAlert(String message) {
         alertLabel.setText("<html>⚠ " + message + "</html>");
         alertPanel.setVisible(true);
@@ -235,5 +269,6 @@ public class DashboardView extends JFrame {
     public void addAlertsListener(ActionListener l) { alertsButton.addActionListener(l); }
     public void addReportListener(ActionListener l) { reportButton.addActionListener(l); }
     public void addProfileListener(ActionListener l) { profileButton.addActionListener(l); }
+    public void addHelpListener(ActionListener l) { helpButton.addActionListener(l); }
     public void addLogoutListener(ActionListener l) { logoutButton.addActionListener(l); }
 }

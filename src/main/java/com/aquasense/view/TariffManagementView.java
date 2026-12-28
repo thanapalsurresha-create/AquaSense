@@ -44,7 +44,7 @@ public class TariffManagementView extends JFrame {
 
         // Header
         JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setBackground(new Color(25, 75, 110));
+        headerPanel.setBackground(new Color(14, 116, 144));
 
         headerPanel.setBorder(
             BorderFactory.createEmptyBorder(20, 25, 20, 25)
@@ -96,7 +96,7 @@ public class TariffManagementView extends JFrame {
         txtSearch = new JTextField(25);
 
         btnSearch = createButton(
-            "Search", new Color(25, 75, 110)
+            "Search", new Color(14, 116, 144)
         );
 
         btnRefresh = createButton(
@@ -217,7 +217,7 @@ public class TariffManagementView extends JFrame {
         );
 
         btnUpdate = createButton(
-            "Update", new Color(25, 75, 110)
+            "Update", new Color(14, 116, 144)
         );
 
         btnDelete = createButton(
@@ -276,7 +276,7 @@ public class TariffManagementView extends JFrame {
         titleLabel.setFont(new Font("Arial", Font.PLAIN, 15));
 
         value.setFont(new Font("Arial", Font.BOLD, 28));
-        value.setForeground(new Color(25, 75, 110));
+        value.setForeground(new Color(14, 116, 144));
 
         panel.add(titleLabel, BorderLayout.NORTH);
         panel.add(value, BorderLayout.CENTER);

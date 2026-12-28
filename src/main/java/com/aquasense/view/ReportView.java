@@ -40,7 +40,7 @@ public class ReportView extends JFrame {
         );
 
         headerPanel.setBackground(
-            new Color(25, 75, 110)
+            new Color(14, 116, 144)
         );
 
         headerPanel.setBorder(
@@ -113,7 +113,7 @@ public class ReportView extends JFrame {
 
         btnViewSummary = createButton(
             "View Summary",
-            new Color(25, 75, 110)
+            new Color(14, 116, 144)
         );
 
         filterPanel.add(new JLabel("Select Month:"));

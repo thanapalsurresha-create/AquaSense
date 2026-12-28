@@ -258,8 +258,11 @@ public class ReportController {
 
         summary.append(String.format(
             Locale.US,
-            "Current Usage     : %.2f m3\n",
-            currentUsage
+            "Current Usage     : %.2f m3%s\n",
+            currentUsage,
+            getSelectedYearMonth().equals(YearMonth.now())
+                ? "  (so far, month not finished)"
+                : ""
         ));
 
         summary.append("Usage Difference  : ")
