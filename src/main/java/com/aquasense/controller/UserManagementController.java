@@ -122,6 +122,13 @@ public class UserManagementController {
 
             view.getSorter().setRowFilter(null);
 
+        } else if (!keyword.matches("^[\\w @.+-]+$")) {
+
+            javax.swing.JOptionPane.showMessageDialog(view,
+                "Wrong search format: \"" + keyword + "\"\nUse only letters, numbers, spaces and @ . - _\nExample: 2, Demo Household or user@aquasense.com",
+                "Invalid Search", javax.swing.JOptionPane.WARNING_MESSAGE);
+            return;
+
         } else {
 
             view.getSorter().setRowFilter(
@@ -130,6 +137,12 @@ public class UserManagementController {
                     0, 1, 2
                 )
             );
+
+            if (view.getSorter().getViewRowCount() == 0) {
+                javax.swing.JOptionPane.showMessageDialog(view,
+                    "No result found for \"" + keyword + "\".",
+                    "Search", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+            }
         }
     }
 

@@ -104,6 +104,11 @@ public class UserManagementView extends JFrame {
         searchPanel.add(txtSearch);
         searchPanel.add(btnSearch);
         searchPanel.add(btnRefresh);
+        JLabel searchExample = new JLabel("e.g.  2,  Demo Household  or  user@aquasense.com");
+        searchExample.setForeground(new Color(100, 116, 139));
+        searchExample.setFont(new Font("SansSerif", Font.ITALIC, 12));
+        searchPanel.add(searchExample);
+        txtSearch.setToolTipText("e.g.  2,  Demo Household  or  user@aquasense.com");
 
         JPanel topPanel = new JPanel(new BorderLayout(10, 15));
         topPanel.setOpaque(false);

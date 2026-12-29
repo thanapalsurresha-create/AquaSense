@@ -161,6 +161,13 @@ public class TariffManagementController {
 
             view.getSorter().setRowFilter(null);
 
+        } else if (!keyword.matches("^[A-Za-z0-9 ]+$")) {
+
+            javax.swing.JOptionPane.showMessageDialog(view,
+                "Wrong search format: \"" + keyword + "\"\nSearch by tariff ID (number) or state name only.\nExample: 1 or Melaka",
+                "Invalid Search", javax.swing.JOptionPane.WARNING_MESSAGE);
+            return;
+
         } else {
 
             view.getSorter().setRowFilter(
@@ -169,6 +176,12 @@ public class TariffManagementController {
                     0, 1
                 )
             );
+
+            if (view.getSorter().getViewRowCount() == 0) {
+                javax.swing.JOptionPane.showMessageDialog(view,
+                    "No result found for \"" + keyword + "\".",
+                    "Search", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+            }
         }
 
         clearFields();

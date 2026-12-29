@@ -27,6 +27,7 @@ public class LoginView extends JFrame {
     private static final Color BORDER = new Color(226, 232, 240);
 
     private final JTextField emailField = new JTextField();
+    private final JLabel errorLabel = new JLabel(" ");
     private final JPasswordField passwordField = new JPasswordField();
     private final JButton loginButton = new JButton("Login");
     private final JButton goRegisterButton = new JButton("Create new household account");
@@ -81,7 +82,7 @@ public class LoginView extends JFrame {
         heading.setForeground(TEXT_DARK);
         heading.setAlignmentX(0f);
 
-        JLabel emailLabel = createLabel("Email");
+        JLabel emailLabel = createLabel("Email  (example: user@aquasense.com)");
         JLabel passwordLabel = createLabel("Password");
 
         styleField(emailField);
@@ -113,7 +114,12 @@ public class LoginView extends JFrame {
         card.add(passwordLabel);
         card.add(Box.createVerticalStrut(4));
         card.add(passwordField);
-        card.add(Box.createVerticalStrut(20));
+        card.add(Box.createVerticalStrut(6));
+        errorLabel.setForeground(new Color(220, 38, 38));
+        errorLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        errorLabel.setAlignmentX(0f);
+        card.add(errorLabel);
+        card.add(Box.createVerticalStrut(14));
         card.add(loginButton);
         card.add(Box.createVerticalStrut(10));
         card.add(goRegisterButton);
@@ -142,12 +148,19 @@ public class LoginView extends JFrame {
     // Getters & Listeners for UserController
     public String getEmail() { return emailField.getText().trim(); }
     public String getPassword() { return new String(passwordField.getPassword()); }
+    /** Red error text under the password box (" " to clear it). */
+    public void setErrorText(String text) {
+        errorLabel.setText(text.isEmpty() ? " " : "<html><body style='width:250px'>" + text + "</body></html>");
+    }
     public void clearFields() {
         emailField.setText("");
         passwordField.setText("");
     }
 
-    public void addLoginListener(ActionListener l) { loginButton.addActionListener(l); }
+    public void addLoginListener(ActionListener l) {
+        loginButton.addActionListener(l);
+        passwordField.addActionListener(l);   // pressing Enter also logs in
+    }
     public void addGoRegisterListener(ActionListener l) { goRegisterButton.addActionListener(l); }
     
 }

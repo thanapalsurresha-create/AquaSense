@@ -38,7 +38,9 @@ public class ProfileView extends JFrame {
     private final JTextField emailField = new JTextField(22);
     private final JTextField householdField = new JTextField(22);
     private final JComboBox<String> stateBox = new JComboBox<>(STATES);
-    private final JTextField baselineField = new JTextField(22);
+    /** Dropdown of common amounts; the user can also type their own number. */
+    private final javax.swing.JComboBox<String> baselineField = new javax.swing.JComboBox<>(
+            new String[] {"0", "5", "10", "15", "20", "23", "25", "30", "35", "40", "45", "50", "60"});
     private final JButton saveButton = createButton("Save Changes", PRIMARY, Color.WHITE);
     private final JButton backButton = createButton("Back", new Color(236, 254, 255), PRIMARY);
 
@@ -76,7 +78,11 @@ public class ProfileView extends JFrame {
         addRow(form, c, 1, "Email:", emailField);
         addRow(form, c, 2, "Household Size:", householdField);
         addRow(form, c, 3, "State:", stateBox);
-        addRow(form, c, 4, "Last Month Usage (m³):", baselineField);
+        baselineField.setEditable(true);
+        baselineField.setToolTipText("Pick from the list or type your own number, e.g. 23");
+        String lastMonth = java.time.YearMonth.now().minusMonths(1).format(
+                java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale.ENGLISH));
+        addRow(form, c, 4, "Last Month Usage, " + lastMonth + " (m³):", baselineField);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         buttons.setOpaque(false);
@@ -126,14 +132,19 @@ public class ProfileView extends JFrame {
         emailField.setText(email);
         householdField.setText(String.valueOf(householdSize));
         stateBox.setSelectedItem(state);
-        baselineField.setText(String.valueOf(baseline));
+        String value = (baseline == Math.floor(baseline))
+                ? String.valueOf((int) baseline) : String.valueOf(baseline);
+        baselineField.setSelectedItem(value);
     }
 
     public String getFullName() { return nameField.getText().trim(); }
     public String getEmail() { return emailField.getText().trim(); }
     public String getHouseholdSizeText() { return householdField.getText().trim(); }
     public String getSelectedState() { return (String) stateBox.getSelectedItem(); }
-    public String getBaselineText() { return baselineField.getText().trim(); }
+    public String getBaselineText() {
+        Object value = baselineField.getEditor().getItem();
+        return value == null ? "" : value.toString().trim();
+    }
 
     public void showMessage(String message) {
         JOptionPane.showMessageDialog(this, message, "Profile", JOptionPane.INFORMATION_MESSAGE);

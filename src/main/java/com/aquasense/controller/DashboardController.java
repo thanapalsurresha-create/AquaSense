@@ -11,6 +11,7 @@ import com.aquasense.model.User;
 import com.aquasense.util.BillCalculator;
 import com.aquasense.util.UsageAnalyzer;
 import com.aquasense.view.AlertHistoryView;
+import com.aquasense.view.BillBreakdownView;
 import com.aquasense.view.DashboardView;
 import com.aquasense.view.LoginView;
 import com.aquasense.view.ProfileView;
@@ -46,11 +47,21 @@ public class DashboardController {
     private static final int CHART_MONTHS = 6;
     private static final String DEFAULT_STATE = "Melaka";
     private static final DateTimeFormatter MONTH_LABEL = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH);
-    private static final DateTimeFormatter DAY_LABEL = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
+    private static final DateTimeFormatter DAY_LABEL = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
+    private static final DateTimeFormatter FULL_MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH);
+    private static final DateTimeFormatter SHORT_MONTH = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH);
+    private static final DateTimeFormatter TODAY_LABEL = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.ENGLISH);
 
     private final DashboardView view;
     private final int userId;
     private String userName;
+
+    // last values shown, used by the "Bill Calculation" window
+    private List<TariffRate> lastRates = new ArrayList<>();
+    private String lastState = DEFAULT_STATE;
+    private UsageAnalyzer.MonthSoFar lastSoFar;
+    private double lastProjected;
+    private double lastMonthUsageShown;
 
     private final UserDAO userDAO = new UserDAO();
     private final ReadingDAO readingDAO = new ReadingDAO();
@@ -103,10 +114,26 @@ public class DashboardController {
             double projectedUsage = BillCalculator.projectMonthEnd(
                     soFar.usage, soFar.daysCounted, thisMonth.lengthOfMonth());
             double projectedBill = BillCalculator.calculateBill(projectedUsage, rates);
+            if (projectedUsage > 0) {
+                // a full monthly bill is never lower than the minimum charge
+                projectedBill = BillCalculator.applyMinimumCharge(
+                        projectedBill, BillCalculator.MELAKA_MINIMUM_CHARGE);
+            }
+            lastRates = rates;
+            lastState = billNote.startsWith(state) ? state : DEFAULT_STATE;
+            lastSoFar = soFar;
+            lastProjected = projectedUsage;
+            lastMonthUsageShown = lastMonthUsage;
             double percentChange = BillCalculator.percentChange(projectedUsage, lastMonthUsage);
 
             // 4. show the numbers
             view.setWelcomeName(userName);
+            view.setTodayText("Today: " + LocalDate.now().format(TODAY_LABEL));
+            String monthName = thisMonth.format(SHORT_MONTH);
+            view.setCardTitles("Usage (" + monthName + ")",
+                    "Bill So Far (" + monthName + ")",
+                    "Projected End of " + monthName,
+                    "vs Last Month (" + thisMonth.minusMonths(1).format(SHORT_MONTH) + ")");
             view.setUsageThisMonth(soFar.usage);
             boolean hasReadingThisMonth = soFar.latestReadingDate != null;
             if (readings.isEmpty()) {
@@ -114,7 +141,7 @@ public class DashboardController {
             } else if (!hasReadingThisMonth) {
                 view.setUsageNote("no reading yet this month");
             } else {
-                view.setUsageNote("so far (up to " + soFar.latestReadingDate.format(DAY_LABEL) + ")");
+                view.setUsageNote("from 1 to " + soFar.latestReadingDate.format(DAY_LABEL));
             }
             view.setBillSoFar(billSoFar);
             view.setBillNote(billNote);
@@ -217,6 +244,9 @@ public class DashboardController {
         });
 
         // Usage Charts -> Wen's chart screen
+        // Bill Calculation -> step-by-step breakdown of the bill
+        view.addBreakdownListener(e -> showBillBreakdown());
+
         view.addChartsListener(e -> {
             UsageChartView chartView = new UsageChartView();
             new ChartController(chartView, userId);
@@ -259,6 +289,45 @@ public class DashboardController {
                 loginView.setVisible(true);
             }
         });
+    }
+
+    /** Opens the "How is my bill calculated?" window with this month's numbers. */
+    private void showBillBreakdown() {
+        if (lastSoFar == null) {
+            view.showError("Your data is not loaded yet. Please click Dashboard first.");
+            return;
+        }
+        YearMonth thisMonth = YearMonth.now();
+        BillBreakdownView breakdown = new BillBreakdownView(view);
+        breakdown.setTitleText("Bill for " + thisMonth.format(FULL_MONTH) + "  (" + lastState + " tariff)");
+        breakdown.setRows(BillCalculator.breakdown(lastSoFar.usage, lastRates));
+        double billSoFar = BillCalculator.calculateBill(lastSoFar.usage, lastRates);
+        breakdown.setTotalText(String.format("Water used so far: %.1f m³     Bill so far: RM %.2f",
+                lastSoFar.usage, billSoFar));
+
+        String upTo = lastSoFar.latestReadingDate == null ? "-" : lastSoFar.latestReadingDate.format(DAY_LABEL);
+        double projectedBill = BillCalculator.calculateBill(lastProjected, lastRates);
+        double finalBill = lastProjected > 0
+                ? BillCalculator.applyMinimumCharge(projectedBill, BillCalculator.MELAKA_MINIMUM_CHARGE) : 0;
+        String html = "<html><body style='width:470px'>"
+            + "<b>Step 1 - Water used:</b> latest meter reading minus the reading at the start of the month "
+            + String.format("= <b>%.1f m³</b> (readings up to %s).<br><br>", lastSoFar.usage, upTo)
+            + "<b>Step 2 - Tiered bill:</b> each block is charged at its own rate (table above), "
+            + "then the amounts are added up.<br><br>"
+            + "<b>Step 3 - Projection:</b> usage so far ÷ days counted × days in month<br>"
+            + String.format("= %.1f ÷ %d × %d = <b>%.1f m³</b> by month end.<br><br>",
+                    lastSoFar.usage, lastSoFar.daysCounted, thisMonth.lengthOfMonth(), lastProjected)
+            + String.format("<b>Step 4 - Estimated full bill:</b> tiered bill of %.1f m³ = RM %.2f. ",
+                    lastProjected, projectedBill)
+            + String.format("Minimum charge is RM %.2f, so the estimate is <b>RM %.2f</b>.<br><br>",
+                    BillCalculator.MELAKA_MINIMUM_CHARGE, finalBill)
+            + String.format("<b>Step 5 - Alert check:</b> an alert shows if the projection is more than "
+                    + "30%% above last month (%.1f m³ × 1.3 = %.1f m³).",
+                    lastMonthUsageShown, lastMonthUsageShown * BillCalculator.ALERT_THRESHOLD)
+            + "<br><br><i>Tariff source: Syarikat Air Melaka Berhad (SAMB), domestic rates from 1 Aug 2025.</i>"
+            + "</body></html>";
+        breakdown.setStepsHtml(html);
+        breakdown.setVisible(true);
     }
 
     /** Reloads the dashboard numbers after another window (readings, profile) is closed. */

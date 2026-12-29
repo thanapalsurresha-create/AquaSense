@@ -74,7 +74,7 @@ public class ProfileController {
                 throw new NumberFormatException();
             }
         } catch (NumberFormatException ex) {
-            view.showWarning("Last month usage must be 0 or higher.");
+            view.showWarning("Last month usage must be a number, 0 or higher (example: 23).");
             return;
         }
 

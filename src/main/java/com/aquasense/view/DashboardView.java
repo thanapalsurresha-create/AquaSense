@@ -36,6 +36,11 @@ public class DashboardView extends JFrame {
     private final JLabel lastMonthLabel = new JLabel(" ");
     private final JLabel usageNoteLabel = new JLabel("so far");
     private final JLabel billNoteLabel = new JLabel("based on tiered rates");
+    private final JLabel usageTitle = new JLabel("Usage This Month");
+    private final JLabel billTitle = new JLabel("Estimated Bill So Far");
+    private final JLabel projectedTitle = new JLabel("Projected Month-End");
+    private final JLabel compareTitle = new JLabel("vs Last Month");
+    private final JLabel dateLabel = new JLabel();
     private final JLabel alertLabel = new JLabel();
     private final JPanel alertPanel = new JPanel(new BorderLayout());
     private final JPanel chartArea = new JPanel(new BorderLayout());
@@ -43,6 +48,7 @@ public class DashboardView extends JFrame {
     private final JButton dashboardButton = createMenuButton("Dashboard");
     private final JButton readingsButton = createMenuButton("Meter Readings");
     private final JButton chartsButton = createMenuButton("Usage Charts");
+    private final JButton breakdownButton = createMenuButton("Bill Calculation");
     private final JButton alertsButton = createMenuButton("Alert History");
     private final JButton reportButton = createMenuButton("PDF Report");
     private final JButton profileButton = createMenuButton("Profile");
@@ -78,7 +84,15 @@ public class DashboardView extends JFrame {
         welcomeLabel.setForeground(new Color(207, 250, 254));
         welcomeLabel.setFont(new Font("SansSerif", Font.PLAIN, 14));
         header.add(title, BorderLayout.WEST);
-        header.add(welcomeLabel, BorderLayout.EAST);
+        dateLabel.setForeground(new Color(207, 250, 254));
+        dateLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        dateLabel.setHorizontalAlignment(SwingConstants.RIGHT);
+        JPanel right = new JPanel(new GridLayout(2, 1));
+        right.setOpaque(false);
+        welcomeLabel.setHorizontalAlignment(SwingConstants.RIGHT);
+        right.add(welcomeLabel);
+        right.add(dateLabel);
+        header.add(right, BorderLayout.EAST);
         return header;
     }
 
@@ -87,7 +101,7 @@ public class DashboardView extends JFrame {
         menu.setLayout(new BoxLayout(menu, BoxLayout.Y_AXIS));
         menu.setBackground(Color.WHITE);
         menu.setBorder(BorderFactory.createEmptyBorder(20, 12, 20, 12));
-        JButton[] buttons = {dashboardButton, readingsButton, chartsButton, alertsButton,
+        JButton[] buttons = {dashboardButton, readingsButton, breakdownButton, chartsButton, alertsButton,
                              reportButton, profileButton, helpButton, logoutButton};
         for (JButton button : buttons) {
             menu.add(button);
@@ -114,10 +128,10 @@ public class DashboardView extends JFrame {
         // 4 summary cards
         JPanel cards = new JPanel(new GridLayout(1, 4, 12, 0));
         cards.setOpaque(false);
-        cards.add(createCard("Usage This Month", usageValue, usageNoteLabel));
-        cards.add(createCard("Estimated Bill So Far", billValue, billNoteLabel));
-        cards.add(createCard("Projected Month-End", projectedValue, projectedBillLabel));
-        cards.add(createCard("vs Last Month", compareValue, lastMonthLabel));
+        cards.add(createCard(usageTitle, usageValue, usageNoteLabel));
+        cards.add(createCard(billTitle, billValue, billNoteLabel));
+        cards.add(createCard(projectedTitle, projectedValue, projectedBillLabel));
+        cards.add(createCard(compareTitle, compareValue, lastMonthLabel));
 
         JPanel top = new JPanel(new BorderLayout(0, 12));
         top.setOpaque(false);
@@ -136,14 +150,13 @@ public class DashboardView extends JFrame {
         return main;
     }
 
-    private JPanel createCard(String title, JLabel value, JLabel subtitle) {
+    private JPanel createCard(JLabel titleLabel, JLabel value, JLabel subtitle) {
         JPanel card = new JPanel();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setBackground(Color.WHITE);
         card.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(BORDER),
                 BorderFactory.createEmptyBorder(14, 14, 14, 14)));
-        JLabel titleLabel = new JLabel(title);
         titleLabel.setForeground(TEXT_GREY);
         titleLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
         value.setForeground(TEXT_DARK);
@@ -176,6 +189,19 @@ public class DashboardView extends JFrame {
 
     public void setWelcomeName(String name) {
         welcomeLabel.setText("Welcome, " + name);
+    }
+
+    /** Today's date and current month in the header, e.g. "Today: Tue, 29 Dec 2026". */
+    public void setTodayText(String text) {
+        dateLabel.setText(text);
+    }
+
+    /** Card titles with the real month names, e.g. "Usage - December 2026". */
+    public void setCardTitles(String usage, String bill, String projected, String compare) {
+        usageTitle.setText(usage);
+        billTitle.setText(bill);
+        projectedTitle.setText(projected);
+        compareTitle.setText(compare);
     }
 
     public void setUsageThisMonth(double m3) {
@@ -231,6 +257,7 @@ public class DashboardView extends JFrame {
             + "<b>2. Check your dashboard</b><br>"
             + "The Dashboard shows how much water you used this month, your bill so far, "
             + "and the <b>projected</b> usage and bill at month end.<br><br>"
+            + "Click <b>Bill Calculation</b> to see step by step how your bill is worked out.<br><br>"
             + "<b>3. Watch for alerts</b><br>"
             + "If your projected usage is more than 30% above last month, a red alert appears. "
             + "Check for leaks or wastage. Past alerts are in <b>Alert History</b>.<br><br>"
@@ -266,6 +293,7 @@ public class DashboardView extends JFrame {
     public void addDashboardListener(ActionListener l) { dashboardButton.addActionListener(l); }
     public void addReadingsListener(ActionListener l) { readingsButton.addActionListener(l); }
     public void addChartsListener(ActionListener l) { chartsButton.addActionListener(l); }
+    public void addBreakdownListener(ActionListener l) { breakdownButton.addActionListener(l); }
     public void addAlertsListener(ActionListener l) { alertsButton.addActionListener(l); }
     public void addReportListener(ActionListener l) { reportButton.addActionListener(l); }
     public void addProfileListener(ActionListener l) { profileButton.addActionListener(l); }

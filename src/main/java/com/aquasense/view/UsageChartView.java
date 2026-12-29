@@ -98,17 +98,17 @@ public class UsageChartView extends JFrame {
         lblUsageDifference = new JLabel("0%");
 
         statsPanel.add(createStatsCard(
-            "Current Month Usage",
+            "This Month So Far (" + java.time.YearMonth.now().format(java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale.ENGLISH)) + ")",
             lblCurrentUsage
         ));
 
         statsPanel.add(createStatsCard(
-            "Previous Month Usage",
+            "Previous Month (" + java.time.YearMonth.now().minusMonths(1).format(java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale.ENGLISH)) + ")",
             lblPreviousUsage
         ));
 
         statsPanel.add(createStatsCard(
-            "Usage Difference",
+            "Difference So Far (month not finished)",
             lblUsageDifference
         ));
 

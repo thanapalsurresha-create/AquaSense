@@ -45,18 +45,29 @@ public class UserController {
         String email = loginView.getEmail();
         String password = loginView.getPassword();
 
+        loginView.setErrorText("");
         if (email.isEmpty() || password.isEmpty()) {
-            JOptionPane.showMessageDialog(loginView,
-                    "Please enter both email and password.",
-                    "Missing Input", JOptionPane.WARNING_MESSAGE);
+            showLoginError("Please enter both email and password.", "Missing Input");
+            return;
+        }
+
+        if (!isValidEmail(email)) {
+            showLoginError("\"" + email + "\" is not a valid email. Example: user@aquasense.com",
+                    "Wrong Email Format");
             return;
         }
 
         User user = authenticateUser(email, password);
         if (user == null) {
-            JOptionPane.showMessageDialog(loginView,
-                    "Invalid email or password (or account deactivated).",
-                    "Login Failed", JOptionPane.ERROR_MESSAGE);
+            String reason;
+            try {
+                reason = userDAO.emailExists(email)
+                        ? "Wrong password, or this account has been deactivated."
+                        : "No account found for " + email + ". Please register first.";
+            } catch (SQLException ex) {
+                reason = "Cannot connect to the database. Please make sure MySQL (XAMPP) is running.";
+            }
+            showLoginError(reason, "Login Failed");
             return;
         }
 
@@ -75,6 +86,16 @@ public class UserController {
         }
     }
 
+    /** Simple email check: something@something.something */
+    private static boolean isValidEmail(String email) {
+        return email.matches("^[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+$");
+    }
+
+    private void showLoginError(String message, String title) {
+        loginView.setErrorText(message);
+        JOptionPane.showMessageDialog(loginView, message, title, JOptionPane.WARNING_MESSAGE);
+    }
+
     private void handleRegister() {
         String fullName = registerView.getFullName();
         String email = registerView.getEmail();
@@ -90,7 +111,7 @@ public class UserController {
             return;
         }
 
-        if (!email.contains("@") || !email.contains(".")) {
+        if (!isValidEmail(email)) {
             JOptionPane.showMessageDialog(registerView,
                     "Please enter a valid email address.",
                     "Invalid Email", JOptionPane.WARNING_MESSAGE);

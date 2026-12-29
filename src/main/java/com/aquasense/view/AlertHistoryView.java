@@ -27,7 +27,8 @@ public class AlertHistoryView extends JFrame {
     private static final Color TEXT_GREY = new Color(100, 116, 139);
 
     private final DefaultTableModel tableModel = new DefaultTableModel(
-            new String[] {"Date", "Projected (m³)", "Last Month (m³)", "Increase", "Message"}, 0) {
+            new String[] {"Alert Date", "For Month", "Reading Entered (date)", "Projected (m³)",
+                          "Last Month (m³)", "Increase", "Message"}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;   // table is read-only
@@ -40,7 +41,7 @@ public class AlertHistoryView extends JFrame {
     public AlertHistoryView() {
         setTitle("AquaSense - Alert History");
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        setSize(900, 520);
+        setSize(1100, 520);
         setLocationRelativeTo(null);
         setContentPane(buildContent());
     }
@@ -63,11 +64,10 @@ public class AlertHistoryView extends JFrame {
         table.setFont(new Font("SansSerif", Font.PLAIN, 13));
         table.getTableHeader().setFont(new Font("SansSerif", Font.BOLD, 13));
         table.getTableHeader().setBackground(new Color(236, 254, 255));
-        table.getColumnModel().getColumn(0).setPreferredWidth(100);
-        table.getColumnModel().getColumn(1).setPreferredWidth(110);
-        table.getColumnModel().getColumn(2).setPreferredWidth(120);
-        table.getColumnModel().getColumn(3).setPreferredWidth(80);
-        table.getColumnModel().getColumn(4).setPreferredWidth(420);
+        int[] widths = {95, 110, 160, 95, 105, 70, 420};
+        for (int i = 0; i < widths.length; i++) {
+            table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+        }
         JScrollPane scroll = new JScrollPane(table);
         scroll.getViewport().setBackground(Color.WHITE);
 
@@ -105,10 +105,12 @@ public class AlertHistoryView extends JFrame {
     }
 
     /** Adds one alert as a row in the table. */
-    public void addAlertRow(String date, double projectedM3, double lastMonthM3,
-                            double percentIncrease, String message) {
+    public void addAlertRow(String date, String month, String readingEntered, double projectedM3,
+                            double lastMonthM3, double percentIncrease, String message) {
         tableModel.addRow(new Object[] {
             date,
+            month,
+            readingEntered,
             String.format("%.1f", projectedM3),
             String.format("%.1f", lastMonthM3),
             String.format("+%.0f%%", percentIncrease),

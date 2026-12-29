@@ -12,6 +12,9 @@ import java.util.List;
  */
 public final class BillCalculator {
 
+    /** Melaka domestic minimum charge per month (SAMB tariff from 1 Aug 2025). */
+    public static final double MELAKA_MINIMUM_CHARGE = 9.40;
+
     /** Alert when projected usage is more than 30% above last month. */
     public static final double ALERT_THRESHOLD = 1.30;
 
@@ -21,8 +24,8 @@ public final class BillCalculator {
 
     /**
      * Tiered bill. Each block charges its own rate only for the m3 inside that block.
-     * Example (Melaka): 0-20 m3 @ RM0.80, 20-35 m3 @ RM1.40, above 35 m3 @ RM1.60.
-     * 25 m3 = 20 x 0.80 + 5 x 1.40 = RM23.00
+     * Example (Melaka, from 1 Aug 2025): 0-20 m3 @ RM0.94, 20-35 m3 @ RM1.69, above 35 m3 @ RM2.26.
+     * 25 m3 = 20 x 0.94 + 5 x 1.69 = RM27.25
      */
     public static double calculateBill(double usageM3, List<TariffRate> rates) {
         if (usageM3 <= 0 || rates == null) {
@@ -37,6 +40,33 @@ public final class BillCalculator {
             }
         }
         return round2(bill);
+    }
+
+    /**
+     * Splits the bill into its blocks so the user can see how it was calculated.
+     * Each row: {block name, m3 in this block, rate per m3, amount in RM}.
+     */
+    public static java.util.List<Object[]> breakdown(double usageM3, List<TariffRate> rates) {
+        java.util.List<Object[]> rows = new java.util.ArrayList<>();
+        if (rates == null) {
+            return rows;
+        }
+        for (TariffRate rate : rates) {
+            double blockStart = rate.getMinUsage();
+            double blockEnd = Math.min(Math.max(usageM3, 0), rate.getUpperLimit());
+            double m3InBlock = Math.max(0, blockEnd - blockStart);
+            String name = rate.getMaxUsage() == null
+                    ? String.format("Above %.0f m³", blockStart)
+                    : String.format("%.0f - %.0f m³", blockStart, rate.getMaxUsage());
+            rows.add(new Object[] {name, round2(m3InBlock), rate.getRatePerM3(),
+                                   round2(m3InBlock * rate.getRatePerM3())});
+        }
+        return rows;
+    }
+
+    /** A monthly bill is never lower than the minimum charge. */
+    public static double applyMinimumCharge(double bill, double minimumCharge) {
+        return Math.max(bill, minimumCharge);
     }
 
     /**

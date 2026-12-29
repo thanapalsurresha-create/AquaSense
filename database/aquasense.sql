@@ -51,10 +51,12 @@ INSERT INTO users (full_name, email, password, role, household_size, state, base
 ('System Admin', 'admin@aquasense.com', 'admin123', 'ADMIN', 1, 'Melaka', 0),
 ('Demo Household', 'user@aquasense.com', 'user123', 'HOUSEHOLD', 4, 'Melaka', 23.00);
 
+-- Melaka domestic tariff, Syarikat Air Melaka Berhad (SAMB), from 1 Aug 2025
+-- (minimum charge RM9.40 per month is in BillCalculator.MELAKA_MINIMUM_CHARGE)
 INSERT INTO tariff_rates (state, min_usage, max_usage, rate_per_m3) VALUES
-('Melaka', 0, 20, 0.80),
-('Melaka', 20, 35, 1.40),
-('Melaka', 35, NULL, 1.60);
+('Melaka', 0, 20, 0.94),
+('Melaka', 20, 35, 1.69),
+('Melaka', 35, NULL, 2.26);
 
 INSERT INTO meter_readings (user_id, reading_date, reading_value, note) VALUES
 (2, '2026-09-30', 1222.00, 'Monthly reading'),
