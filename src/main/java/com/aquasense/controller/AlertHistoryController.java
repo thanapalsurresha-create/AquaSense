@@ -40,19 +40,38 @@ public class AlertHistoryController {
         if (m.find()) {
             return m.group(1);
         }
-        MeterReading latest = null;
+        // older alerts: find the reading that gives exactly this projection
+        java.time.YearMonth month = java.time.YearMonth.from(alert.getAlertDate());
+        MeterReading match = null, latest = null;
         for (MeterReading r : readings) {
-            boolean sameMonth = r.getReadingDate().getYear() == alert.getAlertDate().getYear()
-                    && r.getReadingDate().getMonth() == alert.getAlertDate().getMonth();
-            if (sameMonth && !r.getReadingDate().isAfter(alert.getAlertDate())
-                    && (latest == null || r.getReadingDate().isAfter(latest.getReadingDate()))) {
+            boolean sameMonth = java.time.YearMonth.from(r.getReadingDate()).equals(month);
+            if (!sameMonth || r.getReadingDate().isAfter(alert.getAlertDate())) {
+                continue;
+            }
+            if (latest == null || r.getReadingDate().isAfter(latest.getReadingDate())) {
                 latest = r;
             }
+            // projection the dashboard would have shown with readings up to this one
+            List<MeterReading> upTo = new java.util.ArrayList<>();
+            for (MeterReading x : readings) {
+                if (!x.getReadingDate().isAfter(r.getReadingDate())) {
+                    upTo.add(x);
+                }
+            }
+            com.aquasense.util.UsageAnalyzer.MonthSoFar soFar =
+                    com.aquasense.util.UsageAnalyzer.usageSoFar(upTo, month);
+            double projection = com.aquasense.util.BillCalculator.projectMonthEnd(
+                    soFar.usage, soFar.daysCounted, month.lengthOfMonth());
+            if (Math.abs(projection - alert.getProjectedUsage()) < 0.06
+                    && (match == null || r.getReadingDate().isAfter(match.getReadingDate()))) {
+                match = r;
+            }
         }
-        if (latest == null) {
+        MeterReading used = (match != null) ? match : latest;
+        if (used == null) {
             return "-";
         }
-        return String.format("%s (%.0f m³)", latest.getReadingDate().format(DATE), latest.getReadingValue());
+        return String.format("%s (%.0f m³)", used.getReadingDate().format(DATE), used.getReadingValue());
     }
 
     /** Loads this user's alerts (newest first) into the table. */
