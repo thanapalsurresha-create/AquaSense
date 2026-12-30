@@ -34,14 +34,14 @@ public class UserManagementView extends JFrame {
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
         JPanel mainPanel = new JPanel(new BorderLayout(15, 15));
-        mainPanel.setBackground(new Color(240, 248, 255));
+        mainPanel.setBackground(Theme.BG);
 
         // Header
         JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setBackground(new Color(14, 116, 144));
-        headerPanel.setBorder(
+        headerPanel.setBackground(Theme.HEADER);
+        headerPanel.setBorder(Theme.glowLine(
             BorderFactory.createEmptyBorder(20, 25, 20, 25)
-        );
+        ));
 
         JLabel title = new JLabel("AquaSense");
         title.setFont(new Font("Arial", Font.BOLD, 28));
@@ -73,7 +73,7 @@ public class UserManagementView extends JFrame {
 
         statsPanel.add(createStatsCard(
             "Total Users", lblTotalUsers,
-            new Color(14, 116, 144)
+            Theme.PRIMARY
         ));
 
         statsPanel.add(createStatsCard(
@@ -93,11 +93,11 @@ public class UserManagementView extends JFrame {
         txtSearch = new JTextField(25);
 
         btnSearch = createButton(
-            "Search", new Color(14, 116, 144)
+            "Search", Theme.PRIMARY
         );
 
         btnRefresh = createButton(
-            "Refresh", new Color(100, 110, 120)
+            "Refresh", Theme.TEXT_MUTED
         );
 
         searchPanel.add(new JLabel("Search User:"));
@@ -105,7 +105,7 @@ public class UserManagementView extends JFrame {
         searchPanel.add(btnSearch);
         searchPanel.add(btnRefresh);
         JLabel searchExample = new JLabel("e.g.  2,  Demo Household  or  user@aquasense.com");
-        searchExample.setForeground(new Color(100, 116, 139));
+        searchExample.setForeground(Theme.TEXT_MUTED);
         searchExample.setFont(new Font("SansSerif", Font.ITALIC, 12));
         searchPanel.add(searchExample);
         txtSearch.setToolTipText("e.g.  2,  Demo Household  or  user@aquasense.com");
@@ -170,7 +170,7 @@ public class UserManagementView extends JFrame {
         );
 
         btnBack = createButton(
-            "Back", new Color(100, 110, 120)
+            "Back", Theme.TEXT_MUTED
         );
 
         buttonPanel.add(btnActivate);
@@ -190,12 +190,12 @@ public class UserManagementView extends JFrame {
     ) {
 
         JPanel panel = new JPanel(new BorderLayout(5, 5));
-        panel.setBackground(Color.WHITE);
+        panel.setBackground(Theme.SURFACE);
 
         panel.setBorder(
             BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(
-                    new Color(180, 210, 230)
+                    Theme.BORDER
                 ),
                 BorderFactory.createEmptyBorder(15, 15, 15, 15)
             )

@@ -12,16 +12,16 @@ public class ReadingView extends JFrame {
 	private static final long serialVersionUID = 1L;
 
     private static final Color PRIMARY =
-            new Color(14, 116, 144);
+            Theme.PRIMARY;
 
     private static final Color BACKGROUND =
-            new Color(240, 249, 255);
+            Theme.BG;
 
     private static final Color TEXT_DARK =
-            new Color(15, 23, 42);
+            Theme.TEXT;
 
     private static final Color BORDER =
-            new Color(226, 232, 240);
+            Theme.BORDER;
 
     private final JButton calendarButton = new JButton("Calendar");
     private final JTextField dateField =
@@ -105,10 +105,10 @@ public class ReadingView extends JFrame {
 
         JPanel header = new JPanel(new BorderLayout());
 
-        header.setBackground(PRIMARY);
-        header.setBorder(
+        header.setBackground(Theme.HEADER);
+        header.setBorder(Theme.glowLine(
                 BorderFactory.createEmptyBorder(
-                        14, 20, 14, 20));
+                        14, 20, 14, 20)));
 
         JLabel title = new JLabel("AquaSense");
 
@@ -166,7 +166,7 @@ public class ReadingView extends JFrame {
 
         JPanel panel = new JPanel(new BorderLayout(10, 12));
 
-        panel.setBackground(Color.WHITE);
+        panel.setBackground(Theme.SURFACE);
 
         panel.setBorder(
                 BorderFactory.createCompoundBorder(
@@ -228,7 +228,7 @@ public class ReadingView extends JFrame {
 
         JPanel panel = new JPanel(new BorderLayout(0, 12));
 
-        panel.setBackground(Color.WHITE);
+        panel.setBackground(Theme.SURFACE);
 
         panel.setBorder(
                 BorderFactory.createCompoundBorder(
@@ -250,7 +250,7 @@ public class ReadingView extends JFrame {
         searchPanel.add(searchButton);
         searchPanel.add(refreshButton);
         JLabel searchExample = new JLabel("e.g. 2026-12-03, 20261203 or 2026-12");
-        searchExample.setForeground(new Color(100, 116, 139));
+        searchExample.setForeground(Theme.TEXT_MUTED);
         searchExample.setFont(new Font("SansSerif", Font.ITALIC, 12));
         searchPanel.add(searchExample);
 
@@ -298,7 +298,7 @@ public class ReadingView extends JFrame {
         styleButton(updateButton, PRIMARY, Color.WHITE);
 
         styleButton(deleteButton,
-                new Color(220, 38, 38), Color.WHITE);
+                Theme.DANGER, Color.WHITE);
 
         rightButtons.add(updateButton);
         rightButtons.add(deleteButton);

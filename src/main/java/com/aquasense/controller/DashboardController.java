@@ -1,5 +1,7 @@
 package com.aquasense.controller;
 
+import com.aquasense.view.Theme;
+
 import com.aquasense.dao.AlertDAO;
 import com.aquasense.dao.ReadingDAO;
 import com.aquasense.dao.TariffDAO;
@@ -244,10 +246,10 @@ public class DashboardController {
         // 3. Make it look nice: white background, AquaSense blue bars
         CategoryPlot plot = chart.getCategoryPlot();
         plot.setNoDataMessage("No usage yet - add your meter readings to see the chart");
-        plot.setBackgroundPaint(Color.WHITE);
-        plot.setRangeGridlinePaint(new Color(226, 232, 240));
+        Theme.styleChart(chart);
+        plot.setNoDataMessagePaint(Theme.TEXT_MUTED);
         BarRenderer bars = (BarRenderer) plot.getRenderer();
-        bars.setSeriesPaint(0, new Color(14, 116, 144));
+        bars.setSeriesPaint(0, Theme.ACCENT);
         bars.setShadowVisible(false);
         bars.setBarPainter(new org.jfree.chart.renderer.category.StandardBarPainter());
         bars.setMaximumBarWidth(0.12);

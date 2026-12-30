@@ -21,11 +21,11 @@ import javax.swing.SwingConstants;
 
 /** Registration screen for creating a new household account in AquaSense. */
 public class RegisterView extends JFrame {
-    private static final Color PRIMARY = new Color(14, 116, 144);
-    private static final Color BACKGROUND = new Color(240, 249, 255);
-    private static final Color TEXT_DARK = new Color(15, 23, 42);
-    private static final Color TEXT_GREY = new Color(100, 116, 139);
-    private static final Color BORDER = new Color(226, 232, 240);
+    private static final Color PRIMARY = Theme.PRIMARY;
+    private static final Color BACKGROUND = Theme.BG;
+    private static final Color TEXT_DARK = Theme.TEXT;
+    private static final Color TEXT_GREY = Theme.TEXT_MUTED;
+    private static final Color BORDER = Theme.BORDER;
 
     private static final String[] STATES = {
         "Melaka", "Selangor", "Johor", "Kuala Lumpur", "Pulau Pinang",
@@ -57,8 +57,8 @@ public class RegisterView extends JFrame {
         root.setBackground(BACKGROUND);
 
         JPanel header = new JPanel(new BorderLayout());
-        header.setBackground(PRIMARY);
-        header.setBorder(BorderFactory.createEmptyBorder(18, 24, 18, 24));
+        header.setBackground(Theme.HEADER);
+        header.setBorder(Theme.glowLine(BorderFactory.createEmptyBorder(18, 24, 18, 24)));
         JLabel title = new JLabel("Create Household Account", SwingConstants.CENTER);
         title.setFont(new Font("SansSerif", Font.BOLD, 20));
         title.setForeground(Color.WHITE);
@@ -69,7 +69,7 @@ public class RegisterView extends JFrame {
 
         JPanel card = new JPanel();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBackground(Color.WHITE);
+        card.setBackground(Theme.SURFACE);
         card.setPreferredSize(new Dimension(380, 480));
         card.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(BORDER),

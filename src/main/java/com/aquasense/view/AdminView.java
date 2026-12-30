@@ -21,14 +21,14 @@ public class AdminView extends JFrame {
 
         // Main Panel
         JPanel mainPanel = new JPanel(new BorderLayout());
-        mainPanel.setBackground(new Color(240, 248, 255));
+        mainPanel.setBackground(Theme.BG);
 
         // Header
         JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setBackground(new Color(14, 116, 144));
-        headerPanel.setBorder(
+        headerPanel.setBackground(Theme.HEADER);
+        headerPanel.setBorder(Theme.glowLine(
             BorderFactory.createEmptyBorder(20, 25, 20, 25)
-        );
+        ));
 
         JLabel titleLabel = new JLabel("AquaSense");
         titleLabel.setFont(new Font("Arial", Font.BOLD, 28));
@@ -106,13 +106,13 @@ public class AdminView extends JFrame {
         );
 
         button.setFont(new Font("Arial", Font.PLAIN, 16));
-        button.setBackground(Color.WHITE);
-        button.setForeground(new Color(14, 116, 144));
+        button.setBackground(Theme.SURFACE);
+        button.setForeground(Theme.PRIMARY);
         button.setFocusPainted(false);
 
         button.setBorder(
             BorderFactory.createLineBorder(
-                new Color(160, 200, 225), 2
+                Theme.BORDER, 2
             )
         );
 

@@ -107,6 +107,10 @@ public class ChartGenerator {
 
     // Apply common chart design
     private static void applyChartStyle(JFreeChart chart) {
+        com.aquasense.view.Theme.styleChart(chart);
+        if (true) {
+            return;   // dark futuristic style from Theme
+        }
 
         chart.setBackgroundPaint(Color.WHITE);
 

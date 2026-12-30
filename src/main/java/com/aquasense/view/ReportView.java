@@ -31,7 +31,7 @@ public class ReportView extends JFrame {
         );
 
         mainPanel.setBackground(
-            new Color(240, 248, 255)
+            Theme.BG
         );
 
         // Header
@@ -39,15 +39,13 @@ public class ReportView extends JFrame {
             new BorderLayout()
         );
 
-        headerPanel.setBackground(
-            new Color(14, 116, 144)
-        );
+        headerPanel.setBackground(Theme.HEADER);
 
-        headerPanel.setBorder(
+        headerPanel.setBorder(Theme.glowLine(
             BorderFactory.createEmptyBorder(
                 20, 25, 20, 25
             )
-        );
+        ));
 
         JLabel title = new JLabel("AquaSense");
 
@@ -113,7 +111,7 @@ public class ReportView extends JFrame {
 
         btnViewSummary = createButton(
             "View Summary",
-            new Color(14, 116, 144)
+            Theme.PRIMARY
         );
 
         filterPanel.add(new JLabel("Select Month:"));
@@ -133,7 +131,7 @@ public class ReportView extends JFrame {
             new BorderLayout()
         );
 
-        summaryPanel.setBackground(Color.WHITE);
+        summaryPanel.setBackground(Theme.SURFACE);
 
         summaryPanel.setBorder(
             BorderFactory.createTitledBorder(
@@ -144,6 +142,8 @@ public class ReportView extends JFrame {
         txtSummary = new JTextArea();
 
         txtSummary.setEditable(false);
+        txtSummary.setBackground(Theme.BG);
+        txtSummary.setForeground(Theme.ACCENT);   // terminal-style report
 
         txtSummary.setFont(
             new Font("Monospaced", Font.PLAIN, 16)
@@ -179,7 +179,7 @@ public class ReportView extends JFrame {
 
         btnBack = createButton(
             "Back",
-            new Color(100, 110, 120)
+            Theme.TEXT_MUTED
         );
 
         buttonPanel.add(btnExportPDF);

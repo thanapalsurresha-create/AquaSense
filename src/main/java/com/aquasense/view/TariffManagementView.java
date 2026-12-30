@@ -40,15 +40,15 @@ public class TariffManagementView extends JFrame {
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
         JPanel mainPanel = new JPanel(new BorderLayout(15, 15));
-        mainPanel.setBackground(new Color(240, 248, 255));
+        mainPanel.setBackground(Theme.BG);
 
         // Header
         JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setBackground(new Color(14, 116, 144));
+        headerPanel.setBackground(Theme.HEADER);
 
-        headerPanel.setBorder(
+        headerPanel.setBorder(Theme.glowLine(
             BorderFactory.createEmptyBorder(20, 25, 20, 25)
-        );
+        ));
 
         JLabel title = new JLabel("AquaSense");
         title.setFont(new Font("Arial", Font.BOLD, 28));
@@ -96,11 +96,11 @@ public class TariffManagementView extends JFrame {
         txtSearch = new JTextField(25);
 
         btnSearch = createButton(
-            "Search", new Color(14, 116, 144)
+            "Search", Theme.PRIMARY
         );
 
         btnRefresh = createButton(
-            "Refresh", new Color(100, 110, 120)
+            "Refresh", Theme.TEXT_MUTED
         );
 
         searchPanel.add(new JLabel("Search Tariff:"));
@@ -108,7 +108,7 @@ public class TariffManagementView extends JFrame {
         searchPanel.add(btnSearch);
         searchPanel.add(btnRefresh);
         JLabel searchExample = new JLabel("e.g.  1  or  Melaka");
-        searchExample.setForeground(new Color(100, 116, 139));
+        searchExample.setForeground(Theme.TEXT_MUTED);
         searchExample.setFont(new Font("SansSerif", Font.ITALIC, 12));
         searchPanel.add(searchExample);
         txtSearch.setToolTipText("e.g.  1  or  Melaka");
@@ -164,7 +164,7 @@ public class TariffManagementView extends JFrame {
         // Form Panel
         JPanel formPanel = new JPanel(new GridLayout(2, 4, 10, 10));
 
-        formPanel.setBackground(Color.WHITE);
+        formPanel.setBackground(Theme.SURFACE);
 
         formPanel.setBorder(
             BorderFactory.createTitledBorder("Tariff Information")
@@ -222,7 +222,7 @@ public class TariffManagementView extends JFrame {
         );
 
         btnUpdate = createButton(
-            "Update", new Color(14, 116, 144)
+            "Update", Theme.PRIMARY
         );
 
         btnDelete = createButton(
@@ -230,11 +230,11 @@ public class TariffManagementView extends JFrame {
         );
 
         btnClear = createButton(
-            "Clear", new Color(100, 110, 120)
+            "Clear", Theme.TEXT_MUTED
         );
 
         btnBack = createButton(
-            "Back", new Color(100, 110, 120)
+            "Back", Theme.TEXT_MUTED
         );
 
         buttonPanel.add(btnAdd);
@@ -266,12 +266,12 @@ public class TariffManagementView extends JFrame {
     private JPanel createStatsCard(String title, JLabel value) {
 
         JPanel panel = new JPanel(new BorderLayout(5, 5));
-        panel.setBackground(Color.WHITE);
+        panel.setBackground(Theme.SURFACE);
 
         panel.setBorder(
             BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(
-                    new Color(180, 210, 230)
+                    Theme.BORDER
                 ),
                 BorderFactory.createEmptyBorder(15, 15, 15, 15)
             )
@@ -281,7 +281,7 @@ public class TariffManagementView extends JFrame {
         titleLabel.setFont(new Font("Arial", Font.PLAIN, 15));
 
         value.setFont(new Font("Arial", Font.BOLD, 28));
-        value.setForeground(new Color(14, 116, 144));
+        value.setForeground(Theme.PRIMARY);
 
         panel.add(titleLabel, BorderLayout.NORTH);
         panel.add(value, BorderLayout.CENTER);

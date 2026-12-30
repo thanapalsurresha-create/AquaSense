@@ -22,9 +22,9 @@ import javax.swing.table.DefaultTableModel;
  * VIEW only: it shows data and exposes the Back button. Logic is in AlertHistoryController.
  */
 public class AlertHistoryView extends JFrame {
-    private static final Color PRIMARY = new Color(14, 116, 144);
-    private static final Color BACKGROUND = new Color(240, 249, 255);
-    private static final Color TEXT_GREY = new Color(100, 116, 139);
+    private static final Color PRIMARY = Theme.PRIMARY;
+    private static final Color BACKGROUND = Theme.BG;
+    private static final Color TEXT_GREY = Theme.TEXT_MUTED;
 
     private final DefaultTableModel tableModel = new DefaultTableModel(
             new String[] {"Alert Date", "For Month", "Reading Entered (date)", "Projected (m³)",
@@ -53,8 +53,8 @@ public class AlertHistoryView extends JFrame {
 
         // header (same colour as the Dashboard)
         JPanel header = new JPanel(new BorderLayout());
-        header.setBackground(PRIMARY);
-        header.setBorder(BorderFactory.createEmptyBorder(14, 20, 14, 20));
+        header.setBackground(Theme.HEADER);
+        header.setBorder(Theme.glowLine(BorderFactory.createEmptyBorder(14, 20, 14, 20)));
         JLabel title = new JLabel("Alert History");
         title.setFont(new Font("SansSerif", Font.BOLD, 22));
         title.setForeground(Color.WHITE);
@@ -71,7 +71,7 @@ public class AlertHistoryView extends JFrame {
             table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
         JScrollPane scroll = new JScrollPane(table);
-        scroll.getViewport().setBackground(Color.WHITE);
+        scroll.getViewport().setBackground(Theme.SURFACE);
 
         // explanation box: what an alert is and what to do
         JLabel info = new JLabel("<html><body style='width:760px'>"
@@ -85,9 +85,9 @@ public class AlertHistoryView extends JFrame {
             + "<b>What should I do?</b> Check for dripping taps, a running toilet or a leaking pipe, "
             + "and use less water for the rest of the month.</body></html>");
         info.setFont(new Font("SansSerif", Font.PLAIN, 13));
-        info.setForeground(new Color(8, 51, 68));
+        info.setForeground(Theme.TEXT);
         JPanel infoBox = new JPanel(new BorderLayout());
-        infoBox.setBackground(new Color(236, 254, 255));
+        infoBox.setBackground(Theme.SURFACE_2);
         infoBox.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 4, 0, 0, PRIMARY),
                 BorderFactory.createEmptyBorder(10, 12, 10, 12)));
@@ -105,9 +105,9 @@ public class AlertHistoryView extends JFrame {
         detailLabel.setVerticalAlignment(JLabel.TOP);
         detailLabel.setText("<html><i>Click an alert in the table to see why it happened.</i></html>");
         JPanel detailBox = new JPanel(new BorderLayout());
-        detailBox.setBackground(Color.WHITE);
+        detailBox.setBackground(Theme.SURFACE);
         detailBox.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(226, 232, 240)),
+                BorderFactory.createLineBorder(Theme.BORDER),
                 BorderFactory.createEmptyBorder(10, 12, 10, 12)));
         detailBox.setPreferredSize(new Dimension(100, 120));
         detailBox.add(detailLabel, BorderLayout.CENTER);
@@ -127,7 +127,7 @@ public class AlertHistoryView extends JFrame {
         // bottom bar with Back button
         backButton.setPreferredSize(new Dimension(120, 36));
         backButton.setFocusPainted(false);
-        backButton.setBackground(new Color(236, 254, 255));
+        backButton.setBackground(Theme.SURFACE_2);
         backButton.setForeground(PRIMARY);
         backButton.setFont(new Font("SansSerif", Font.BOLD, 13));
         backButton.setCursor(new Cursor(Cursor.HAND_CURSOR));

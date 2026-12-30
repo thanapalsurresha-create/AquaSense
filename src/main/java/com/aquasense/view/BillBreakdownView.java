@@ -19,8 +19,8 @@ import javax.swing.table.DefaultTableModel;
  * VIEW only: shows the tier table and the steps. The numbers come from DashboardController.
  */
 public class BillBreakdownView extends JDialog {
-    private static final Color PRIMARY = new Color(14, 116, 144);
-    private static final Color BACKGROUND = new Color(240, 249, 255);
+    private static final Color PRIMARY = Theme.PRIMARY;
+    private static final Color BACKGROUND = Theme.BG;
 
     private final DefaultTableModel tableModel = new DefaultTableModel(
             new String[] {"Block", "Water used (m³)", "Rate (RM per m³)", "Amount (RM)"}, 0) {

@@ -21,11 +21,11 @@ import javax.swing.SwingConstants;
  * VIEW only: it displays values and exposes buttons. All logic is in DashboardController.
  */
 public class DashboardView extends JFrame {
-    private static final Color PRIMARY = new Color(14, 116, 144);
-    private static final Color BACKGROUND = new Color(240, 249, 255);
-    private static final Color TEXT_DARK = new Color(15, 23, 42);
-    private static final Color TEXT_GREY = new Color(100, 116, 139);
-    private static final Color BORDER = new Color(226, 232, 240);
+    private static final Color PRIMARY = Theme.PRIMARY;
+    private static final Color BACKGROUND = Theme.BG;
+    private static final Color TEXT_DARK = Theme.TEXT;
+    private static final Color TEXT_GREY = Theme.TEXT_MUTED;
+    private static final Color BORDER = Theme.BORDER;
 
     private final JLabel welcomeLabel = new JLabel();
     private final JLabel usageValue = new JLabel("-");
@@ -55,7 +55,7 @@ public class DashboardView extends JFrame {
     private final JButton helpButton = createMenuButton("How to Use");
     private final JButton logoutButton = createMenuButton("Logout");
 
-    private static final Color SIDEBAR = new Color(8, 51, 68);
+    private static final Color SIDEBAR = Theme.SIDEBAR;
 
     private final javax.swing.JComboBox<String> monthCombo = new javax.swing.JComboBox<>();
     private final JLabel monthHint = new JLabel();
@@ -82,15 +82,15 @@ public class DashboardView extends JFrame {
 
     private JPanel buildHeader() {
         JPanel header = new JPanel(new BorderLayout());
-        header.setBackground(PRIMARY);
-        header.setBorder(BorderFactory.createEmptyBorder(14, 20, 14, 20));
+        header.setBackground(Theme.HEADER);
+        header.setBorder(Theme.glowLine(BorderFactory.createEmptyBorder(14, 20, 14, 20)));
         JLabel title = new JLabel("AquaSense");
         title.setFont(new Font("SansSerif", Font.BOLD, 22));
         title.setForeground(Color.WHITE);
-        welcomeLabel.setForeground(new Color(207, 250, 254));
+        welcomeLabel.setForeground(Theme.TEXT);
         welcomeLabel.setFont(new Font("SansSerif", Font.PLAIN, 14));
         header.add(title, BorderLayout.WEST);
-        dateLabel.setForeground(new Color(207, 250, 254));
+        dateLabel.setForeground(Theme.ACCENT);
         dateLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
         dateLabel.setHorizontalAlignment(SwingConstants.RIGHT);
         JPanel right = new JPanel(new GridLayout(2, 1));
@@ -108,7 +108,7 @@ public class DashboardView extends JFrame {
         menu.setBackground(SIDEBAR);
         menu.setBorder(BorderFactory.createEmptyBorder(18, 10, 18, 10));
         JLabel menuTitle = new JLabel("MENU");
-        menuTitle.setForeground(new Color(103, 232, 249));
+        menuTitle.setForeground(Theme.ACCENT);
         menuTitle.setFont(new Font("SansSerif", Font.BOLD, 11));
         menuTitle.setBorder(BorderFactory.createEmptyBorder(0, 12, 10, 0));
         menuTitle.setAlignmentX(0f);
@@ -120,7 +120,7 @@ public class DashboardView extends JFrame {
             menu.add(Box.createVerticalStrut(4));
         }
         // the page you are on is highlighted
-        dashboardButton.setBackground(new Color(14, 116, 144));
+        dashboardButton.setBackground(Theme.PRIMARY);
         dashboardButton.setForeground(Color.WHITE);
 
         menu.add(Box.createVerticalGlue());
@@ -135,11 +135,11 @@ public class DashboardView extends JFrame {
         main.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
 
         // alert banner (hidden until showAlert is called)
-        alertPanel.setBackground(new Color(254, 226, 226));
+        alertPanel.setBackground(Theme.DANGER_BG);
         alertPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(239, 68, 68)),
+                BorderFactory.createLineBorder(Theme.DANGER),
                 BorderFactory.createEmptyBorder(10, 14, 10, 14)));
-        alertLabel.setForeground(new Color(153, 27, 27));
+        alertLabel.setForeground(Theme.DANGER_TEXT);
         alertLabel.setFont(new Font("SansSerif", Font.BOLD, 13));
         alertPanel.add(alertLabel, BorderLayout.CENTER);
         alertPanel.setVisible(false);
@@ -177,7 +177,7 @@ public class DashboardView extends JFrame {
         top.add(alertAndCards, BorderLayout.CENTER);
 
         // chart area (the JFreeChart panel is placed here later)
-        chartArea.setBackground(Color.WHITE);
+        chartArea.setBackground(Theme.SURFACE);
         chartArea.setBorder(BorderFactory.createLineBorder(BORDER));
         JLabel placeholder = new JLabel("Monthly usage chart will appear here", SwingConstants.CENTER);
         placeholder.setForeground(TEXT_GREY);
@@ -191,13 +191,13 @@ public class DashboardView extends JFrame {
     private JPanel createCard(JLabel titleLabel, JLabel value, JLabel subtitle) {
         JPanel card = new JPanel();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBackground(Color.WHITE);
+        card.setBackground(Theme.SURFACE);
         // rounded card with a teal accent line on top (FlatLaf style)
         card.putClientProperty("FlatLaf.style", "arc: 16");
         card.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createCompoundBorder(
                         BorderFactory.createLineBorder(BORDER),
-                        BorderFactory.createMatteBorder(4, 0, 0, 0, new Color(34, 211, 238))),
+                        BorderFactory.createMatteBorder(4, 0, 0, 0, Theme.ACCENT)),
                 BorderFactory.createEmptyBorder(12, 14, 14, 14)));
         titleLabel.setForeground(TEXT_GREY);
         titleLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
@@ -226,7 +226,7 @@ public class DashboardView extends JFrame {
         button.setForeground(new Color(226, 244, 248));
         button.setFont(new Font("SansSerif", Font.PLAIN, 14));
         button.putClientProperty("JButton.buttonType", "roundRect");
-        final Color normal = SIDEBAR, hover = new Color(21, 94, 117);
+        final Color normal = SIDEBAR, hover = Theme.SURFACE_2;
         button.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseEntered(java.awt.event.MouseEvent e) {
                 if (button.getBackground().equals(normal)) button.setBackground(hover);
@@ -322,27 +322,27 @@ public class DashboardView extends JFrame {
     public void setComparison(double percentChange, double lastMonthM3) {
         String arrow = percentChange >= 0 ? "▲" : "▼";
         compareValue.setText(String.format("%s %.0f%%", arrow, Math.abs(percentChange)));
-        compareValue.setForeground(percentChange > 0 ? new Color(220, 38, 38) : new Color(22, 163, 74));
+        compareValue.setForeground(percentChange > 0 ? Theme.DANGER : Theme.SUCCESS);
         lastMonthLabel.setText(String.format("last month %.1f m³", lastMonthM3));
     }
 
     /** Used when there is no reading this month yet, so a comparison is not possible. */
     public void setComparisonUnavailable(double lastMonthM3) {
         compareValue.setText("–");
-        compareValue.setForeground(new Color(100, 116, 139));
+        compareValue.setForeground(Theme.TEXT_MUTED);
         lastMonthLabel.setText(String.format("last month %.1f m³", lastMonthM3));
     }
 
     /** Shows the step-by-step guide for new users. */
     public void showHelp() {
-        String td = "<td style='padding:4px 8px;border:1px solid #cbd5e1'>";
-        String th = "<td style='padding:4px 8px;border:1px solid #cbd5e1;background:#0e7490;color:white'><b>";
-        String guide = "<html><body style='font-family:SansSerif;font-size:12px;margin:10px;color:#0f172a'>"
-            + "<h2 style='color:#0e7490'>Welcome to AquaSense</h2>"
+        String td = "<td style='padding:4px 8px;border:1px solid #1e4063'>";
+        String th = "<td style='padding:4px 8px;border:1px solid #1e4063;background:#0891b2;color:white'><b>";
+        String guide = "<html><body style='font-family:SansSerif;font-size:12px;margin:10px;color:#e2e8f0'>"
+            + "<h2 style='color:#22d3ee'>Welcome to AquaSense</h2>"
             + "AquaSense helps you track the water your home uses and shows your water bill "
             + "<b>before</b> it arrives, so you can save water and avoid a big bill.<br>"
 
-            + "<h3 style='color:#0e7490'>Getting started (first time)</h3>"
+            + "<h3 style='color:#22d3ee'>Getting started (first time)</h3>"
             + "<ol>"
             + "<li>Go outside and look at your <b>water meter</b>. Write down the black numbers "
             + "(this is how many m&sup3; your home has used since the meter was installed).</li>"
@@ -353,7 +353,7 @@ public class DashboardView extends JFrame {
             + "<li>Come back to the <b>Dashboard</b> to see your usage and bill.</li>"
             + "</ol>"
 
-            + "<h3 style='color:#0e7490'>What the Dashboard shows</h3>"
+            + "<h3 style='color:#22d3ee'>What the Dashboard shows</h3>"
             + "<ul>"
             + "<li><b>Usage</b> - water used this month = latest reading minus the reading at the "
             + "start of the month.<br><i>Example: 1300 - 1270 = 30 m&sup3;</i></li>"
@@ -365,7 +365,7 @@ public class DashboardView extends JFrame {
             + "<li><b>Show month</b> - choose an older month to see its real usage and final bill.</li>"
             + "</ul>"
 
-            + "<h3 style='color:#0e7490'>How your bill is calculated</h3>"
+            + "<h3 style='color:#22d3ee'>How your bill is calculated</h3>"
             + "Water is charged in <b>blocks</b>. The more you use, the higher the price for the "
             + "extra water (Melaka domestic tariff, SAMB, from 1 Aug 2025):<br><br>"
             + "<table style='border-collapse:collapse'>"
@@ -381,18 +381,18 @@ public class DashboardView extends JFrame {
             + "The <b>minimum charge</b> is RM 9.40 a month, so a monthly bill is never below that.<br>"
             + "Click <b>Bill Calculation</b> to see your own numbers step by step.<br>"
 
-            + "<h3 style='color:#0e7490'>How the projection works</h3>"
+            + "<h3 style='color:#22d3ee'>How the projection works</h3>"
             + "Projected usage = usage so far &divide; days counted &times; days in the month<br>"
             + "<i>Example: 30 m&sup3; in 29 days &rarr; 30 &divide; 29 &times; 31 = 32.1 m&sup3;</i><br>"
 
-            + "<h3 style='color:#0e7490'>Alerts</h3>"
+            + "<h3 style='color:#22d3ee'>Alerts</h3>"
             + "If the projection is more than <b>30% higher</b> than last month, a red alert appears "
             + "on the Dashboard and is saved in <b>Alert History</b>.<br>"
             + "<i>Example: last month 23 m&sup3; &times; 1.3 = 29.9 m&sup3;. "
             + "A projection of 32.1 m&sup3; is higher, so you get an alert.</i><br>"
             + "When you see an alert: check for dripping taps, a running toilet, or a leaking pipe.<br>"
 
-            + "<h3 style='color:#0e7490'>Other pages</h3>"
+            + "<h3 style='color:#22d3ee'>Other pages</h3>"
             + "<ul>"
             + "<li><b>Usage Charts</b> - your usage month by month (line or bar chart).</li>"
             + "<li><b>PDF Report</b> - a monthly summary you can save as a PDF.</li>"
@@ -400,7 +400,7 @@ public class DashboardView extends JFrame {
             + "Your state decides which water tariff is used.</li>"
             + "</ul>"
 
-            + "<h3 style='color:#0e7490'>Common problems</h3>"
+            + "<h3 style='color:#22d3ee'>Common problems</h3>"
             + "<ul>"
             + "<li><b>Typed a wrong reading?</b> Click it in Meter Readings, fix it, click Update "
             + "(or Delete).</li>"

@@ -39,19 +39,17 @@ public class UsageChartView extends JFrame {
         );
 
         mainPanel.setBackground(
-            new Color(240, 248, 255)
+            Theme.BG
         );
 
         // Header
         JPanel headerPanel = new JPanel(new BorderLayout());
 
-        headerPanel.setBackground(
-            new Color(14, 116, 144)
-        );
+        headerPanel.setBackground(Theme.HEADER);
 
-        headerPanel.setBorder(
+        headerPanel.setBorder(Theme.glowLine(
             BorderFactory.createEmptyBorder(20, 25, 20, 25)
-        );
+        ));
 
         JLabel title = new JLabel("AquaSense");
 
@@ -129,15 +127,15 @@ public class UsageChartView extends JFrame {
         cmbPeriod.setSelectedIndex(1);
 
         btnLineChart = createButton(
-            "Line Chart", new Color(14, 116, 144)
+            "Line Chart", Theme.PRIMARY
         );
 
         btnBarChart = createButton(
-            "Bar Chart", new Color(14, 116, 144)
+            "Bar Chart", Theme.PRIMARY
         );
 
         btnRefresh = createButton(
-            "Refresh", new Color(100, 110, 120)
+            "Refresh", Theme.TEXT_MUTED
         );
 
         filterPanel.add(new JLabel("Select Period:"));
@@ -160,11 +158,11 @@ public class UsageChartView extends JFrame {
         // Chart Container
         chartContainer = new JPanel(new BorderLayout());
 
-        chartContainer.setBackground(Color.WHITE);
+        chartContainer.setBackground(Theme.SURFACE);
 
         chartContainer.setBorder(
             BorderFactory.createLineBorder(
-                new Color(180, 210, 230)
+                Theme.BORDER
             )
         );
 
@@ -181,7 +179,7 @@ public class UsageChartView extends JFrame {
         bottomPanel.setOpaque(false);
 
         btnBack = createButton(
-            "Back", new Color(100, 110, 120)
+            "Back", Theme.TEXT_MUTED
         );
 
         bottomPanel.add(btnBack);
@@ -201,12 +199,12 @@ public class UsageChartView extends JFrame {
             new BorderLayout(5, 5)
         );
 
-        panel.setBackground(Color.WHITE);
+        panel.setBackground(Theme.SURFACE);
 
         panel.setBorder(
             BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(
-                    new Color(180, 210, 230)
+                    Theme.BORDER
                 ),
                 BorderFactory.createEmptyBorder(
                     15, 15, 15, 15
@@ -225,7 +223,7 @@ public class UsageChartView extends JFrame {
         );
 
         value.setForeground(
-            new Color(14, 116, 144)
+            Theme.PRIMARY
         );
 
         panel.add(titleLabel, BorderLayout.NORTH);
@@ -321,7 +319,7 @@ public class UsageChartView extends JFrame {
         } else {
 
             lblUsageDifference.setForeground(
-                new Color(14, 116, 144)
+                Theme.PRIMARY
             );
         }
     }

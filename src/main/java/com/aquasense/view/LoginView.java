@@ -20,11 +20,11 @@ import javax.swing.SwingConstants;
 
 /** Login screen for AquaSense users (Household and Admin). */
 public class LoginView extends JFrame {
-    private static final Color PRIMARY = new Color(14, 116, 144);
-    private static final Color BACKGROUND = new Color(240, 249, 255);
-    private static final Color TEXT_DARK = new Color(15, 23, 42);
-    private static final Color TEXT_GREY = new Color(100, 116, 139);
-    private static final Color BORDER = new Color(226, 232, 240);
+    private static final Color PRIMARY = Theme.PRIMARY;
+    private static final Color BACKGROUND = Theme.BG;
+    private static final Color TEXT_DARK = Theme.TEXT;
+    private static final Color TEXT_GREY = Theme.TEXT_MUTED;
+    private static final Color BORDER = Theme.BORDER;
 
     private final JTextField emailField = new JTextField();
     private final JLabel errorLabel = new JLabel(" ");
@@ -48,8 +48,8 @@ public class LoginView extends JFrame {
         // Header
         JPanel header = new JPanel();
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
-        header.setBackground(PRIMARY);
-        header.setBorder(BorderFactory.createEmptyBorder(22, 24, 22, 24));
+        header.setBackground(Theme.HEADER);
+        header.setBorder(Theme.glowLine(BorderFactory.createEmptyBorder(22, 24, 22, 24)));
 
         JLabel title = new JLabel("AquaSense");
         title.setFont(new Font("SansSerif", Font.BOLD, 24));
@@ -58,7 +58,7 @@ public class LoginView extends JFrame {
 
         JLabel subtitle = new JLabel("Smart Water Usage & Bill Predictor");
         subtitle.setFont(new Font("SansSerif", Font.PLAIN, 13));
-        subtitle.setForeground(new Color(207, 250, 254));
+        subtitle.setForeground(Theme.ACCENT);
         subtitle.setAlignmentX(0.5f);
 
         header.add(title);
@@ -71,7 +71,7 @@ public class LoginView extends JFrame {
 
         JPanel card = new JPanel();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBackground(Color.WHITE);
+        card.setBackground(Theme.SURFACE);
         card.setPreferredSize(new Dimension(360, 290));
         card.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(BORDER),
@@ -115,7 +115,7 @@ public class LoginView extends JFrame {
         card.add(Box.createVerticalStrut(4));
         card.add(passwordField);
         card.add(Box.createVerticalStrut(6));
-        errorLabel.setForeground(new Color(220, 38, 38));
+        errorLabel.setForeground(Theme.DANGER);
         errorLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
         errorLabel.setAlignmentX(0f);
         card.add(errorLabel);

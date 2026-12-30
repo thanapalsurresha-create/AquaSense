@@ -24,8 +24,8 @@ import javax.swing.JTextField;
  * VIEW only: it shows the form and exposes the buttons. Logic is in ProfileController.
  */
 public class ProfileView extends JFrame {
-    private static final Color PRIMARY = new Color(14, 116, 144);
-    private static final Color BACKGROUND = new Color(240, 249, 255);
+    private static final Color PRIMARY = Theme.PRIMARY;
+    private static final Color BACKGROUND = Theme.BG;
 
     /** Same state list as the Register screen. */
     public static final String[] STATES = {
@@ -42,7 +42,7 @@ public class ProfileView extends JFrame {
     private final javax.swing.JComboBox<String> baselineField = new javax.swing.JComboBox<>(
             new String[] {"0", "5", "10", "15", "20", "23", "25", "30", "35", "40", "45", "50", "60"});
     private final JButton saveButton = createButton("Save Changes", PRIMARY, Color.WHITE);
-    private final JButton backButton = createButton("Back", new Color(236, 254, 255), PRIMARY);
+    private final JButton backButton = createButton("Back", Theme.SURFACE_2, PRIMARY);
 
     public ProfileView() {
         setTitle("AquaSense - My Profile");
@@ -57,15 +57,15 @@ public class ProfileView extends JFrame {
         root.setBackground(BACKGROUND);
 
         JPanel header = new JPanel(new BorderLayout());
-        header.setBackground(PRIMARY);
-        header.setBorder(BorderFactory.createEmptyBorder(14, 20, 14, 20));
+        header.setBackground(Theme.HEADER);
+        header.setBorder(Theme.glowLine(BorderFactory.createEmptyBorder(14, 20, 14, 20)));
         JLabel title = new JLabel("My Profile");
         title.setFont(new Font("SansSerif", Font.BOLD, 22));
         title.setForeground(Color.WHITE);
         header.add(title, BorderLayout.WEST);
 
         JPanel form = new JPanel(new GridBagLayout());
-        form.setBackground(Color.WHITE);
+        form.setBackground(Theme.SURFACE);
         form.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createEmptyBorder(16, 16, 8, 16),
                 BorderFactory.createEmptyBorder(16, 16, 16, 16)));

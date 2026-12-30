@@ -19,7 +19,7 @@ import javax.swing.SwingConstants;
 
 /** Small calendar: the user clicks a day instead of typing the date. Future days are disabled. */
 public class DatePickerDialog extends JDialog {
-    private static final Color PRIMARY = new Color(14, 116, 144);
+    private static final Color PRIMARY = Theme.PRIMARY;
     private YearMonth shown;
     private LocalDate picked;
     private final JLabel monthLabel = new JLabel("", SwingConstants.CENTER);
