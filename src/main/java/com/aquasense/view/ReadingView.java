@@ -23,6 +23,7 @@ public class ReadingView extends JFrame {
     private static final Color BORDER =
             new Color(226, 232, 240);
 
+    private final JButton calendarButton = new JButton("Calendar");
     private final JTextField dateField =
             new JTextField(LocalDate.now().toString());
 
@@ -177,8 +178,27 @@ public class ReadingView extends JFrame {
 
         fields.setOpaque(false);
 
-        fields.add(new JLabel("Reading Date (YYYY-MM-DD):"));
-        fields.add(dateField);
+        fields.add(new JLabel("Reading Date (e.g. 2026-12-30 or 20261230):"));
+        // date box + calendar button
+        JPanel dateRow = new JPanel(new BorderLayout(6, 0));
+        dateRow.setOpaque(false);
+        dateRow.add(dateField, BorderLayout.CENTER);
+        calendarButton.setToolTipText("Pick the date from a calendar");
+        calendarButton.setFocusPainted(false);
+        calendarButton.addActionListener(e -> {
+            LocalDate start;
+            try {
+                start = com.aquasense.util.DateInput.parse(dateField.getText());
+            } catch (Exception ex) {
+                start = LocalDate.now();
+            }
+            LocalDate chosen = new DatePickerDialog(this, start).pick();
+            if (chosen != null) {
+                dateField.setText(chosen.toString());
+            }
+        });
+        dateRow.add(calendarButton, BorderLayout.EAST);
+        fields.add(dateRow);
 
         fields.add(new JLabel("Meter Reading (m³):"));
         fields.add(readingField);
@@ -229,6 +249,10 @@ public class ReadingView extends JFrame {
 
         searchPanel.add(searchButton);
         searchPanel.add(refreshButton);
+        JLabel searchExample = new JLabel("e.g. 2026-12-03, 20261203 or 2026-12");
+        searchExample.setForeground(new Color(100, 116, 139));
+        searchExample.setFont(new Font("SansSerif", Font.ITALIC, 12));
+        searchPanel.add(searchExample);
 
         readingTable.setRowHeight(28);
         readingTable.setFillsViewportHeight(true);

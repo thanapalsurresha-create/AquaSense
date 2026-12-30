@@ -42,7 +42,7 @@ public class Main {
             UIManager.put("ScrollBar.width", 10);
             UIManager.put("OptionPane.buttonAreaBorder", javax.swing.BorderFactory.createEmptyBorder(10, 0, 0, 0));
             UIManager.setLookAndFeel("com.formdev.flatlaf.FlatLightLaf");
-        } catch (Exception e) {
+        } catch (Exception | Error e) {
             System.out.println("FlatLaf not found, using the default look: " + e.getMessage());
         }
     }

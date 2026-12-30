@@ -136,7 +136,8 @@ public class UserController {
                 if (baselineUsage < 0) throw new NumberFormatException();
             } catch (NumberFormatException ex) {
                 JOptionPane.showMessageDialog(registerView,
-                        "Last month's usage must be 0 or higher.",
+                        "Usage for " + registerView.getUsageMonth()
+                        + " must be a number, 0 or higher (example: 23).",
                         "Invalid Input", JOptionPane.WARNING_MESSAGE);
                 return;
             }

@@ -34,6 +34,12 @@ public class AlertHistoryController {
      * in the same month, on or before the alert date.
      */
     private String readingBehind(Alert alert, List<MeterReading> readings) {
+        // new alerts say which reading they were based on
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("Based on your reading on (.+?)\\.$").matcher(alert.getMessage());
+        if (m.find()) {
+            return m.group(1);
+        }
         MeterReading latest = null;
         for (MeterReading r : readings) {
             boolean sameMonth = r.getReadingDate().getYear() == alert.getAlertDate().getYear()

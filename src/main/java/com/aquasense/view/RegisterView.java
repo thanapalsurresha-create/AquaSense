@@ -39,13 +39,14 @@ public class RegisterView extends JFrame {
     private final JTextField householdSizeField = new JTextField("1");
     private final JComboBox<String> stateCombo = new JComboBox<>(STATES);
     private final JTextField baselineUsageField = new JTextField("0");
+    private final javax.swing.JComboBox<String> usageMonthCombo = new javax.swing.JComboBox<>();
     private final JButton registerButton = new JButton("Register");
     private final JButton backLoginButton = new JButton("Already have an account? Back to Login");
 
     public RegisterView() {
         setTitle("AquaSense - Register Household");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(480, 620);
+        setSize(480, 680);
         setLocationRelativeTo(null);
         setResizable(false);
         setContentPane(buildContent());
@@ -116,7 +117,30 @@ public class RegisterView extends JFrame {
         card.add(stateCombo);
         card.add(Box.createVerticalStrut(10));
 
-        addField(card, "Last Month's Usage (m³) - optional", baselineUsageField);
+        // pick which month the usage is for, then type the usage
+        card.add(createLabel("Previous Month's Usage (m³) - optional"));
+        card.add(Box.createVerticalStrut(3));
+        java.time.format.DateTimeFormatter fmt =
+                java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.ENGLISH);
+        for (int i = 1; i <= 12; i++) {
+            usageMonthCombo.addItem(java.time.YearMonth.now().minusMonths(i).format(fmt));
+        }
+        usageMonthCombo.setToolTipText("Which month is this usage for? (from your last water bill)");
+        baselineUsageField.setToolTipText("Example: 23  (look at your last water bill)");
+        JPanel usageRow = new JPanel(new java.awt.GridLayout(1, 2, 8, 0));
+        usageRow.setOpaque(false);
+        usageRow.setAlignmentX(0f);
+        usageRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        usageRow.add(usageMonthCombo);
+        usageRow.add(baselineUsageField);
+        card.add(usageRow);
+        JLabel usageHint = new JLabel("Choose the month, then type the m³ from that bill (e.g. 23).");
+        usageHint.setFont(new Font("SansSerif", Font.ITALIC, 11));
+        usageHint.setForeground(TEXT_GREY);
+        usageHint.setAlignmentX(0f);
+        card.add(Box.createVerticalStrut(3));
+        card.add(usageHint);
+        card.add(Box.createVerticalStrut(10));
         card.add(Box.createVerticalStrut(8));
         card.add(registerButton);
         card.add(Box.createVerticalStrut(6));
@@ -157,6 +181,7 @@ public class RegisterView extends JFrame {
     public String getHouseholdSizeText() { return householdSizeField.getText().trim(); }
     public String getSelectedState() { return (String) stateCombo.getSelectedItem(); }
     public String getBaselineUsageText() { return baselineUsageField.getText().trim(); }
+    public String getUsageMonth() { return (String) usageMonthCombo.getSelectedItem(); }
 
     public void addRegisterListener(ActionListener l) { registerButton.addActionListener(l); }
     public void addBackLoginListener(ActionListener l) { backLoginButton.addActionListener(l); }

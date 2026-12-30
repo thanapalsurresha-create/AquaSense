@@ -143,6 +143,18 @@ public class ReadingController {
 
         String keyword = view.getSearchText();
 
+        // "20261203" or "3/12/2026" is searched as 2026-12-03
+        try {
+            keyword = com.aquasense.util.DateInput.parse(keyword).toString();
+        } catch (DateTimeParseException ignored) {
+            // not a full date: search by part, e.g. "2026-12"
+        }
+
+        if (!keyword.isEmpty() && !keyword.matches("[0-9/-]+")) {
+            view.showError("Search by date only. Example: 2026-12-03, 20261203 or 2026-12");
+            return;
+        }
+
         loadReadings(keyword);
 
         if (view.getTableModel().getRowCount() == 0) {
@@ -292,12 +304,14 @@ public class ReadingController {
 
         try {
 
-            date = LocalDate.parse(dateText);
+            // accepts 2026-12-30, 20261230, 30/12/2026 ...
+            date = com.aquasense.util.DateInput.parse(dateText);
 
         } catch (DateTimeParseException e) {
 
             throw new IllegalArgumentException(
-                    "Invalid date. Use YYYY-MM-DD format.");
+                    "Invalid date \"" + dateText + "\".\n"
+                    + "Example: 2026-12-30 or 20261230, or click Calendar.");
         }
 
         if (date.isAfter(LocalDate.now())) {

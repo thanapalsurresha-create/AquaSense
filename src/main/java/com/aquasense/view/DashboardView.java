@@ -57,6 +57,10 @@ public class DashboardView extends JFrame {
 
     private static final Color SIDEBAR = new Color(8, 51, 68);
 
+    private final javax.swing.JComboBox<String> monthCombo = new javax.swing.JComboBox<>();
+    private final JLabel monthHint = new JLabel();
+    private boolean fillingMonths = false;
+
     public DashboardView() {
         setTitle("AquaSense - Smart Water Usage & Bill Predictor");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -148,10 +152,29 @@ public class DashboardView extends JFrame {
         cards.add(createCard(projectedTitle, projectedValue, projectedBillLabel));
         cards.add(createCard(compareTitle, compareValue, lastMonthLabel));
 
+        // month chooser: the 4 cards can show any month that has readings
+        JPanel monthBar = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 0));
+        monthBar.setOpaque(false);
+        JLabel monthLabel = new JLabel("Show month:");
+        monthLabel.setFont(new Font("SansSerif", Font.BOLD, 13));
+        monthLabel.setForeground(TEXT_DARK);
+        monthCombo.setPreferredSize(new Dimension(170, 30));
+        monthCombo.setToolTipText("Choose a month to see its usage and bill");
+        monthHint.setForeground(TEXT_GREY);
+        monthHint.setFont(new Font("SansSerif", Font.ITALIC, 12));
+        monthBar.add(monthLabel);
+        monthBar.add(monthCombo);
+        monthBar.add(monthHint);
+
+        JPanel alertAndCards = new JPanel(new BorderLayout(0, 12));
+        alertAndCards.setOpaque(false);
+        alertAndCards.add(alertPanel, BorderLayout.NORTH);
+        alertAndCards.add(cards, BorderLayout.CENTER);
+
         JPanel top = new JPanel(new BorderLayout(0, 12));
         top.setOpaque(false);
-        top.add(alertPanel, BorderLayout.NORTH);
-        top.add(cards, BorderLayout.CENTER);
+        top.add(monthBar, BorderLayout.NORTH);
+        top.add(alertAndCards, BorderLayout.CENTER);
 
         // chart area (the JFreeChart panel is placed here later)
         chartArea.setBackground(Color.WHITE);
@@ -258,6 +281,39 @@ public class DashboardView extends JFrame {
         billValue.setText(String.format("RM %.2f", rm));
     }
 
+    /** Fills the month dropdown, e.g. "December 2026", without firing the listener. */
+    public void setMonthOptions(java.util.List<String> months, String selected) {
+        fillingMonths = true;
+        monthCombo.removeAllItems();
+        for (String m : months) {
+            monthCombo.addItem(m);
+        }
+        monthCombo.setSelectedItem(selected);
+        fillingMonths = false;
+    }
+
+    public String getSelectedMonth() {
+        return (String) monthCombo.getSelectedItem();
+    }
+
+    public void setMonthHint(String text) {
+        monthHint.setText(text);
+    }
+
+    public void addMonthListener(ActionListener l) {
+        monthCombo.addActionListener(e -> {
+            if (!fillingMonths) {
+                l.actionPerformed(e);
+            }
+        });
+    }
+
+    /** For a finished month: the 3rd card shows the final bill instead of a projection. */
+    public void setFinalMonth(double usageM3, double billRm) {
+        projectedValue.setText(String.format("RM %.2f", billRm));
+        projectedBillLabel.setText(String.format("final bill for %.1f m³ (incl. minimum charge)", usageM3));
+    }
+
     public void setProjection(double projectedM3, double projectedBillRm) {
         projectedValue.setText(String.format("%.1f m³", projectedM3));
         projectedBillLabel.setText(String.format("est. bill RM %.2f", projectedBillRm));
@@ -279,29 +335,98 @@ public class DashboardView extends JFrame {
 
     /** Shows the step-by-step guide for new users. */
     public void showHelp() {
-        String guide = "<html><body style='width:380px'>"
-            + "<h2>How to use AquaSense</h2>"
-            + "<b>1. Add your meter readings</b><br>"
-            + "Click <b>Meter Readings</b>, type the date and the number on your water meter, "
-            + "then click <b>Add Reading</b>. Add one reading at the start of the month, "
-            + "then add more during the month (for example every week).<br><br>"
-            + "<b>2. Check your dashboard</b><br>"
-            + "The Dashboard shows how much water you used this month, your bill so far, "
-            + "and the <b>projected</b> usage and bill at month end.<br><br>"
-            + "Click <b>Bill Calculation</b> to see step by step how your bill is worked out.<br><br>"
-            + "<b>3. Watch for alerts</b><br>"
-            + "If your projected usage is more than 30% above last month, a red alert appears. "
-            + "Check for leaks or wastage. Past alerts are in <b>Alert History</b>.<br><br>"
-            + "<b>4. See your trend</b><br>"
-            + "<b>Usage Charts</b> shows your monthly usage as a line or bar chart.<br><br>"
-            + "<b>5. Get a report</b><br>"
-            + "<b>PDF Report</b> shows a monthly summary and lets you save it as a PDF.<br><br>"
-            + "<b>6. Keep your profile updated</b><br>"
-            + "<b>Profile</b> lets you change your name, household size and state "
-            + "(your state decides the water tariff)."
+        String td = "<td style='padding:4px 8px;border:1px solid #cbd5e1'>";
+        String th = "<td style='padding:4px 8px;border:1px solid #cbd5e1;background:#0e7490;color:white'><b>";
+        String guide = "<html><body style='font-family:SansSerif;font-size:12px;margin:10px;color:#0f172a'>"
+            + "<h2 style='color:#0e7490'>Welcome to AquaSense</h2>"
+            + "AquaSense helps you track the water your home uses and shows your water bill "
+            + "<b>before</b> it arrives, so you can save water and avoid a big bill.<br>"
+
+            + "<h3 style='color:#0e7490'>Getting started (first time)</h3>"
+            + "<ol>"
+            + "<li>Go outside and look at your <b>water meter</b>. Write down the black numbers "
+            + "(this is how many m&sup3; your home has used since the meter was installed).</li>"
+            + "<li>Click <b>Meter Readings</b>. Pick today's date (or click the calendar), type the "
+            + "number, and click <b>Add Reading</b>.</li>"
+            + "<li>Add another reading every few days or every week. AquaSense needs at least "
+            + "<b>2 readings</b> to know how much water you used.</li>"
+            + "<li>Come back to the <b>Dashboard</b> to see your usage and bill.</li>"
+            + "</ol>"
+
+            + "<h3 style='color:#0e7490'>What the Dashboard shows</h3>"
+            + "<ul>"
+            + "<li><b>Usage</b> - water used this month = latest reading minus the reading at the "
+            + "start of the month.<br><i>Example: 1300 - 1270 = 30 m&sup3;</i></li>"
+            + "<li><b>Bill So Far</b> - the bill for the water used so far.</li>"
+            + "<li><b>Projected End of Month</b> - how much you will use by the end of the month "
+            + "if you keep using water at the same speed, and the estimated bill.</li>"
+            + "<li><b>vs Last Month</b> - red &#9650; means you are using more than last month, "
+            + "green &#9660; means less.</li>"
+            + "<li><b>Show month</b> - choose an older month to see its real usage and final bill.</li>"
+            + "</ul>"
+
+            + "<h3 style='color:#0e7490'>How your bill is calculated</h3>"
+            + "Water is charged in <b>blocks</b>. The more you use, the higher the price for the "
+            + "extra water (Melaka domestic tariff, SAMB, from 1 Aug 2025):<br><br>"
+            + "<table style='border-collapse:collapse'>"
+            + "<tr>" + th + "Water used</b></td>" + th + "Price per m&sup3;</b></td></tr>"
+            + "<tr>" + td + "First 20 m&sup3;</td>" + td + "RM 0.94</td></tr>"
+            + "<tr>" + td + "Next 15 m&sup3; (20 - 35)</td>" + td + "RM 1.69</td></tr>"
+            + "<tr>" + td + "Above 35 m&sup3;</td>" + td + "RM 2.26</td></tr>"
+            + "</table><br>"
+            + "<b>Example for 30 m&sup3;:</b><br>"
+            + "20 &times; RM 0.94 = RM 18.80<br>"
+            + "10 &times; RM 1.69 = RM 16.90<br>"
+            + "Total = <b>RM 35.70</b><br><br>"
+            + "The <b>minimum charge</b> is RM 9.40 a month, so a monthly bill is never below that.<br>"
+            + "Click <b>Bill Calculation</b> to see your own numbers step by step.<br>"
+
+            + "<h3 style='color:#0e7490'>How the projection works</h3>"
+            + "Projected usage = usage so far &divide; days counted &times; days in the month<br>"
+            + "<i>Example: 30 m&sup3; in 29 days &rarr; 30 &divide; 29 &times; 31 = 32.1 m&sup3;</i><br>"
+
+            + "<h3 style='color:#0e7490'>Alerts</h3>"
+            + "If the projection is more than <b>30% higher</b> than last month, a red alert appears "
+            + "on the Dashboard and is saved in <b>Alert History</b>.<br>"
+            + "<i>Example: last month 23 m&sup3; &times; 1.3 = 29.9 m&sup3;. "
+            + "A projection of 32.1 m&sup3; is higher, so you get an alert.</i><br>"
+            + "When you see an alert: check for dripping taps, a running toilet, or a leaking pipe.<br>"
+
+            + "<h3 style='color:#0e7490'>Other pages</h3>"
+            + "<ul>"
+            + "<li><b>Usage Charts</b> - your usage month by month (line or bar chart).</li>"
+            + "<li><b>PDF Report</b> - a monthly summary you can save as a PDF.</li>"
+            + "<li><b>Profile</b> - change your name, household size, state and last month's usage. "
+            + "Your state decides which water tariff is used.</li>"
+            + "</ul>"
+
+            + "<h3 style='color:#0e7490'>Common problems</h3>"
+            + "<ul>"
+            + "<li><b>Typed a wrong reading?</b> Click it in Meter Readings, fix it, click Update "
+            + "(or Delete).</li>"
+            + "<li><b>Usage shows 0?</b> You need at least 2 readings.</li>"
+            + "<li><b>\"Reading lower than previous\"?</b> A water meter only goes up. Check the number again.</li>"
+            + "</ul>"
             + "</body></html>";
-        javax.swing.JOptionPane.showMessageDialog(this, guide, "How to Use AquaSense",
-                javax.swing.JOptionPane.INFORMATION_MESSAGE);
+
+        javax.swing.JEditorPane pane = new javax.swing.JEditorPane("text/html", guide);
+        pane.setEditable(false);
+        pane.setCaretPosition(0);
+        javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(pane);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        javax.swing.JDialog dialog = new javax.swing.JDialog(this, "How to Use AquaSense", true);
+        javax.swing.JButton close = new javax.swing.JButton("Got it");
+        close.setBackground(PRIMARY);
+        close.setForeground(Color.WHITE);
+        close.addActionListener(e -> dialog.dispose());
+        JPanel bottom = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT));
+        bottom.add(close);
+        dialog.getContentPane().add(scroll, BorderLayout.CENTER);
+        dialog.getContentPane().add(bottom, BorderLayout.SOUTH);
+        dialog.setSize(640, 600);
+        dialog.setLocationRelativeTo(this);
+        javax.swing.SwingUtilities.invokeLater(() -> scroll.getVerticalScrollBar().setValue(0));
+        dialog.setVisible(true);
     }
 
     public void showAlert(String message) {
