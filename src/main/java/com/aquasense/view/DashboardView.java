@@ -55,6 +55,8 @@ public class DashboardView extends JFrame {
     private final JButton helpButton = createMenuButton("How to Use");
     private final JButton logoutButton = createMenuButton("Logout");
 
+    private static final Color SIDEBAR = new Color(8, 51, 68);
+
     public DashboardView() {
         setTitle("AquaSense - Smart Water Usage & Bill Predictor");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -99,14 +101,27 @@ public class DashboardView extends JFrame {
     private JPanel buildMenu() {
         JPanel menu = new JPanel();
         menu.setLayout(new BoxLayout(menu, BoxLayout.Y_AXIS));
-        menu.setBackground(Color.WHITE);
-        menu.setBorder(BorderFactory.createEmptyBorder(20, 12, 20, 12));
+        menu.setBackground(SIDEBAR);
+        menu.setBorder(BorderFactory.createEmptyBorder(18, 10, 18, 10));
+        JLabel menuTitle = new JLabel("MENU");
+        menuTitle.setForeground(new Color(103, 232, 249));
+        menuTitle.setFont(new Font("SansSerif", Font.BOLD, 11));
+        menuTitle.setBorder(BorderFactory.createEmptyBorder(0, 12, 10, 0));
+        menuTitle.setAlignmentX(0f);
+        menu.add(menuTitle);
         JButton[] buttons = {dashboardButton, readingsButton, breakdownButton, chartsButton, alertsButton,
-                             reportButton, profileButton, helpButton, logoutButton};
+                             reportButton, profileButton, helpButton};
         for (JButton button : buttons) {
             menu.add(button);
-            menu.add(Box.createVerticalStrut(8));
+            menu.add(Box.createVerticalStrut(4));
         }
+        // the page you are on is highlighted
+        dashboardButton.setBackground(new Color(14, 116, 144));
+        dashboardButton.setForeground(Color.WHITE);
+
+        menu.add(Box.createVerticalGlue());
+        logoutButton.setForeground(new Color(253, 164, 175));
+        menu.add(logoutButton);
         return menu;
     }
 
@@ -154,13 +169,17 @@ public class DashboardView extends JFrame {
         JPanel card = new JPanel();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setBackground(Color.WHITE);
+        // rounded card with a teal accent line on top (FlatLaf style)
+        card.putClientProperty("FlatLaf.style", "arc: 16");
         card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(BORDER),
-                BorderFactory.createEmptyBorder(14, 14, 14, 14)));
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(BORDER),
+                        BorderFactory.createMatteBorder(4, 0, 0, 0, new Color(34, 211, 238))),
+                BorderFactory.createEmptyBorder(12, 14, 14, 14)));
         titleLabel.setForeground(TEXT_GREY);
         titleLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
         value.setForeground(TEXT_DARK);
-        value.setFont(new Font("SansSerif", Font.BOLD, 22));
+        value.setFont(new Font("SansSerif", Font.BOLD, 24));
         subtitle.setForeground(TEXT_GREY);
         subtitle.setFont(new Font("SansSerif", Font.PLAIN, 11));
         card.add(titleLabel);
@@ -173,14 +192,26 @@ public class DashboardView extends JFrame {
 
     private static JButton createMenuButton(String text) {
         JButton button = new JButton(text);
-        Dimension size = new Dimension(170, 38);
+        Dimension size = new Dimension(180, 40);
         button.setMaximumSize(size);
         button.setPreferredSize(size);
         button.setAlignmentX(0f);
         button.setFocusPainted(false);
-        button.setBackground(new Color(236, 254, 255));
-        button.setForeground(PRIMARY);
-        button.setFont(new Font("SansSerif", Font.BOLD, 13));
+        button.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        button.setBorder(BorderFactory.createEmptyBorder(0, 14, 0, 0));
+        button.setBackground(SIDEBAR);
+        button.setForeground(new Color(226, 244, 248));
+        button.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        button.putClientProperty("JButton.buttonType", "roundRect");
+        final Color normal = SIDEBAR, hover = new Color(21, 94, 117);
+        button.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseEntered(java.awt.event.MouseEvent e) {
+                if (button.getBackground().equals(normal)) button.setBackground(hover);
+            }
+            @Override public void mouseExited(java.awt.event.MouseEvent e) {
+                if (button.getBackground().equals(hover)) button.setBackground(normal);
+            }
+        });
         button.setCursor(new Cursor(Cursor.HAND_CURSOR));
         return button;
     }
