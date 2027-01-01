@@ -104,9 +104,9 @@ public class UserController {
         String state = registerView.getSelectedState();
         String baselineText = registerView.getBaselineUsageText();
 
-        if (fullName.isEmpty() || email.isEmpty() || password.isEmpty()) {
+        if (fullName.isEmpty() || email.isEmpty() || password.isEmpty() || fullName.length()>100 || email.length()>100 || password.length()>255) {
             JOptionPane.showMessageDialog(registerView,
-                    "Full name, email, and password are required.",
+                    "Full name, email and password are required (name/email max 100 characters, password max 255).",
                     "Missing Input", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -133,7 +133,7 @@ public class UserController {
         if (!baselineText.isEmpty()) {
             try {
                 baselineUsage = Double.parseDouble(baselineText);
-                if (baselineUsage < 0) throw new NumberFormatException();
+                if (!Double.isFinite(baselineUsage) || baselineUsage < 0 || baselineUsage > 99999999.99) throw new NumberFormatException();
             } catch (NumberFormatException ex) {
                 JOptionPane.showMessageDialog(registerView,
                         "Usage for " + registerView.getUsageMonth()
@@ -152,6 +152,7 @@ public class UserController {
 
         User newUser = new User(0, fullName, email, password, DEFAULT_ROLE,
                 householdSize, state, baselineUsage);
+        if (!baselineText.isEmpty()) newUser.setBaselineMonth(java.time.YearMonth.parse(registerView.getUsageMonth(),java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy",java.util.Locale.ENGLISH)));
 
         if (insertUser(newUser)) {
             JOptionPane.showMessageDialog(registerView,

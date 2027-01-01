@@ -38,7 +38,7 @@ public class RegisterView extends JFrame {
     private final JPasswordField passwordField = new JPasswordField();
     private final JTextField householdSizeField = new JTextField("1");
     private final JComboBox<String> stateCombo = new JComboBox<>(STATES);
-    private final JTextField baselineUsageField = new JTextField("0");
+    private final JTextField baselineUsageField = new JTextField("");
     private final javax.swing.JComboBox<String> usageMonthCombo = new javax.swing.JComboBox<>();
     private final JButton registerButton = new JButton("Register");
     private final JButton backLoginButton = new JButton("Already have an account? Back to Login");

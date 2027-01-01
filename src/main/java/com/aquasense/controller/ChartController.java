@@ -30,14 +30,11 @@ public class ChartController {
 
     private final ReadingDAO readingDAO = new ReadingDAO();
 
+    private com.aquasense.model.User user;
+    private List<MeterReading> readingsCache=java.util.Collections.emptyList();
     private Map<String, Double> monthlyUsage = new LinkedHashMap<>();
 
     private String currentChartType = "Line";
-
-    // kept so the summary cards can use the same numbers as the Dashboard
-    private List<MeterReading> readings = new java.util.ArrayList<>();
-    private Map<YearMonth, Double> usageByMonth = new LinkedHashMap<>();
-    private double baseline = 0;
 
     public ChartController(UsageChartView view, int userId) {
 
@@ -61,25 +58,14 @@ public class ChartController {
         monthlyUsage = new LinkedHashMap<>();
 
         try {
-            readings = readingDAO.getAllReadings(userId);
+            List<MeterReading> readings =
+                readingDAO.getAllReadings(userId);
 
-            Map<YearMonth, Double> usage =
-                UsageAnalyzer.monthlyUsage(readings);
-            usageByMonth = usage;
-
-            com.aquasense.model.User user = new com.aquasense.dao.UserDAO().findById(userId);
-            baseline = (user != null) ? user.getBaselineUsage() : 0;
-
-            for (Map.Entry<YearMonth, Double> entry
-                    : usage.entrySet()) {
-
-                monthlyUsage.put(
-                    entry.getKey().format(MONTH_LABEL),
-                    entry.getValue()
-                );
-            }
-
+            readingsCache=readings;
+            user=new com.aquasense.dao.UserDAO().findById(userId);
+            view.setMonths(com.aquasense.util.HistoryPeriods.months(readings,user==null?null:user.getBaselineMonth(),YearMonth.now()));
         } catch (SQLException e) {
+            readingsCache=java.util.Collections.emptyList(); user=null;
 
             JOptionPane.showMessageDialog(
                 view,
@@ -109,6 +95,7 @@ public class ChartController {
             displayChart();
         });
 
+        view.addEndListener(e -> { updateStatistics(); displayChart(); });
         view.getCmbPeriod().addActionListener(e -> {
 
             displayChart();
@@ -137,13 +124,15 @@ public class ChartController {
 
         switch (period) {
 
-            case "Last 3 Months":
+            case "1 Month": return 1;
+            case "24 Months": return 24;
+            case "3 Months":
                 return 3;
 
-            case "Last 6 Months":
+            case "6 Months":
                 return 6;
 
-            case "Last 12 Months":
+            case "12 Months":
                 return 12;
 
             default:
@@ -159,24 +148,10 @@ public class ChartController {
 
         int selectedMonths = getSelectedMonths();
 
-        int startIndex = Math.max(
-            0, monthlyUsage.size() - selectedMonths
-        );
-
-        int index = 0;
-
-        for (Map.Entry<String, Double> entry
-                : monthlyUsage.entrySet()) {
-
-            if (index >= startIndex) {
-
-                filteredData.put(
-                    entry.getKey(),
-                    entry.getValue()
-                );
-            }
-
-            index++;
+        for(int i=selectedMonths-1;i>=0;i--){
+            YearMonth m=view.selectedEnd().minusMonths(i);
+            UsageAnalyzer.MonthSoFar period=UsageAnalyzer.usageSoFar(readingsCache,m);
+            filteredData.put(m.format(MONTH_LABEL)+(period.available()&&(!period.complete(m)||period.apportioned)?"*":""),period.available()?period.usage:null);
         }
 
         return filteredData;
@@ -203,28 +178,17 @@ public class ChartController {
             );
         }
 
+        chart.setTitle("Recorded / allocated monthly usage (* partial or estimated)");
+        if(getSelectedMonths()>6) chart.getCategoryPlot().getDomainAxis().setCategoryLabelPositions(org.jfree.chart.axis.CategoryLabelPositions.UP_45);
         view.displayChart(chart);
     }
 
-    // Update summary cards: this month so far, last month, and the projection vs last month.
-    // Same rule as the Dashboard, so both screens always agree.
+    // Update summary cards: latest month vs the month before it
     private void updateStatistics() {
 
-        YearMonth thisMonth = YearMonth.now();
-
-        UsageAnalyzer.MonthSoFar soFar =
-            UsageAnalyzer.usageSoFar(readings, thisMonth);
-
-        double previousUsage =
-            usageByMonth.getOrDefault(thisMonth.minusMonths(1), baseline);
-
-        double projected = com.aquasense.util.BillCalculator.projectMonthEnd(
-            soFar.usage, soFar.daysCounted, thisMonth.lengthOfMonth());
-
-        view.updateStatistics(
-            soFar.usage,
-            previousUsage,
-            projected
-        );
+        view.setPeriodTitles(view.selectedEnd());
+        if(user==null){view.updateStatistics(Double.NaN,Double.NaN);return;}
+        com.aquasense.util.UsageSummary x=new com.aquasense.util.UsageSummary(readingsCache,user,view.selectedEnd(),null);
+        view.updateStatistics(x.fullUsage,x.previous);
     }
 }

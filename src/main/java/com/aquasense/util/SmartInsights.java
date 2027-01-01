@@ -25,8 +25,8 @@ public class SmartInsights {
 
     /** Litres per person per day = m³ x 1000 ÷ people ÷ days. */
     public static double litresPerPersonPerDay(double usageM3, int people, int days) {
-        if (people <= 0 || days <= 0) {
-            return 0;
+        if (people <= 0 || days <= 0 || !Double.isFinite(usageM3)) {
+            return Double.NaN;
         }
         return usageM3 * 1000 / people / days;
     }
@@ -35,7 +35,7 @@ public class SmartInsights {
     public static long daysSinceLastReading(List<MeterReading> readings, LocalDate today) {
         LocalDate latest = null;
         for (MeterReading r : readings) {
-            if (latest == null || r.getReadingDate().isAfter(latest)) {
+            if (!r.getReadingDate().isAfter(today) && (latest == null || r.getReadingDate().isAfter(latest))) {
                 latest = r.getReadingDate();
             }
         }
@@ -67,7 +67,8 @@ public class SmartInsights {
      * (all earlier readings). A big sudden jump can mean a leak.
      */
     public static LeakCheck leakCheck(List<MeterReading> readings) {
-        List<MeterReading> sorted = new ArrayList<>(readings);
+        List<MeterReading> sorted = new ArrayList<>();
+        for(MeterReading r:readings) if(!r.getReadingDate().isAfter(LocalDate.now())) sorted.add(r);
         sorted.sort(Comparator.comparing(MeterReading::getReadingDate));
         if (sorted.size() < 3) {
             return new LeakCheck(false, 0, 0, false);
@@ -83,7 +84,8 @@ public class SmartInsights {
         }
         double latestPerDay = (last.getReadingValue() - beforeLast.getReadingValue()) / lastDays;
         double usualPerDay = (beforeLast.getReadingValue() - first.getReadingValue()) / usualDays;
-        boolean leak = usualPerDay > 0 && latestPerDay > usualPerDay * LEAK_FACTOR;
+        if(latestPerDay<0 || usualPerDay<0) return new LeakCheck(false,0,0,false);
+        boolean leak = latestPerDay > 0 && latestPerDay > usualPerDay * LEAK_FACTOR;
         return new LeakCheck(leak, latestPerDay, usualPerDay, true);
     }
 
@@ -91,7 +93,7 @@ public class SmartInsights {
     public static List<String> tips(boolean highUsage, boolean possibleLeak, double lcd) {
         List<String> tips = new ArrayList<>();
         if (possibleLeak) {
-            tips.add("Close all taps and watch the meter for 30 minutes. If the number moves, there is a leak.");
+            tips.add("Close all taps and watch the meter for 30 minutes. If the number moves, investigate a possible leak.");
             tips.add("Check the toilet: put a few drops of colouring in the tank. Colour in the bowl = leak.");
         }
         if (highUsage || lcd > MALAYSIA_AVERAGE_LCD) {
@@ -100,7 +102,7 @@ public class SmartInsights {
             tips.add("Run the washing machine only with a full load.");
         }
         if (tips.isEmpty()) {
-            tips.add("Good job! Your water use looks normal. Keep entering readings every week.");
+            tips.add("Keep entering readings every week. Inspect your meter if usage changes unexpectedly.");
         }
         return tips;
     }

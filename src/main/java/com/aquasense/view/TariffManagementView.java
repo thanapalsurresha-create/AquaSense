@@ -28,6 +28,9 @@ public class TariffManagementView extends JFrame {
     private JButton btnDelete;
     private JButton btnClear;
     private JButton btnBack;
+    private JButton btnPublish, btnPublished;
+    public JButton getBtnPublished(){return btnPublished;}
+    public JButton getBtnPublish(){return btnPublish;}
 
     private JLabel lblTotalTariffs;
     private JLabel lblTotalStates;
@@ -35,7 +38,7 @@ public class TariffManagementView extends JFrame {
     public TariffManagementView() {
 
         setTitle("AquaSense - Tariff Management");
-        setSize(1050, 750);
+        setSize(1150, 750);
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
@@ -241,6 +244,10 @@ public class TariffManagementView extends JFrame {
         buttonPanel.add(btnUpdate);
         buttonPanel.add(btnDelete);
         buttonPanel.add(btnClear);
+        btnPublish = createButton("Publish tariff", new Color(8,145,178));
+        buttonPanel.add(btnPublish);
+        btnPublished = createButton("View published", Theme.PRIMARY);
+        buttonPanel.add(btnPublished);
         buttonPanel.add(btnBack);
 
         JPanel bottomPanel = new JPanel(new BorderLayout(10, 10));
@@ -249,7 +256,7 @@ public class TariffManagementView extends JFrame {
         bottomPanel.add(formPanel, BorderLayout.NORTH);
 
         bottomPanel.add(
-            new JLabel("Note: Leave Maximum Usage blank for unlimited usage."),
+            new JLabel("Draft blocks only. Select a state and Publish tariff to activate a complete schedule."),
             BorderLayout.CENTER
         );
 

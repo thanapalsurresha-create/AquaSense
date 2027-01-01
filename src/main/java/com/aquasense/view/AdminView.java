@@ -14,7 +14,7 @@ public class AdminView extends JFrame {
 
     public AdminView() {
 
-        setTitle("AquaSense - Admin Dashboard");
+        setTitle("AquaSense - Admin Dashboard"+(com.aquasense.dao.DBConnection.isDemoMode()?" [DEMO DATABASE]":""));
         setSize(900, 550);
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);

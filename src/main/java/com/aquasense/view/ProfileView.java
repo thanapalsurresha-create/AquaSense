@@ -41,13 +41,14 @@ public class ProfileView extends JFrame {
     /** Dropdown of common amounts; the user can also type their own number. */
     private final javax.swing.JComboBox<String> baselineField = new javax.swing.JComboBox<>(
             new String[] {"0", "5", "10", "15", "20", "23", "25", "30", "35", "40", "45", "50", "60"});
+    private final JTextField baselineMonthField = new JTextField();
     private final JButton saveButton = createButton("Save Changes", PRIMARY, Color.WHITE);
     private final JButton backButton = createButton("Back", Theme.SURFACE_2, PRIMARY);
 
     public ProfileView() {
         setTitle("AquaSense - My Profile");
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        setSize(520, 460);
+        setSize(560, 510);
         setLocationRelativeTo(null);
         setContentPane(buildContent());
     }
@@ -82,7 +83,9 @@ public class ProfileView extends JFrame {
         baselineField.setToolTipText("Pick from the list or type your own number, e.g. 23");
         String lastMonth = java.time.YearMonth.now().minusMonths(1).format(
                 java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale.ENGLISH));
-        addRow(form, c, 4, "Last Month Usage, " + lastMonth + " (m³):", baselineField);
+        addRow(form, c, 4, "Baseline usage (m³):", baselineField);
+        addRow(form,c,5,"Baseline month (YYYY-MM):",baselineMonthField);
+        baselineMonthField.setToolTipText("Completed bill month. Leave both baseline fields blank if unknown.");
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         buttons.setOpaque(false);
@@ -127,6 +130,11 @@ public class ProfileView extends JFrame {
 
     // ------------------------------------------------- methods for the controller
 
+    public String getBaselineMonthText() { return baselineMonthField.getText().trim(); }
+    public void setBaselineMonth(java.time.YearMonth month) {
+        baselineMonthField.setText(month==null?"":month.toString());
+        if(month==null) baselineField.setSelectedItem("");
+    }
     public void setFormValues(String name, String email, int householdSize, String state, double baseline) {
         nameField.setText(name);
         emailField.setText(email);

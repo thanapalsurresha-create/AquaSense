@@ -63,7 +63,7 @@ public class ReadingView extends JFrame {
                             "Reading ID",
                             "Date",
                             "Meter Reading (m³)",
-                            "Water Usage (m³)",
+                            "Usage since previous (m³)",
                             "Note"
                     }, 0) {
 
@@ -178,7 +178,7 @@ public class ReadingView extends JFrame {
 
         fields.setOpaque(false);
 
-        fields.add(new JLabel("Reading Date (e.g. 2026-12-30 or 20261230):"));
+        fields.add(new JLabel("Reading Date (YYYY-MM-DD or YYYYMMDD):"));
         // date box + calendar button
         JPanel dateRow = new JPanel(new BorderLayout(6, 0));
         dateRow.setOpaque(false);
@@ -200,7 +200,7 @@ public class ReadingView extends JFrame {
         dateRow.add(calendarButton, BorderLayout.EAST);
         fields.add(dateRow);
 
-        fields.add(new JLabel("Meter Reading (m³):"));
+        fields.add(new JLabel("Cumulative Meter Value (m³):"));
         fields.add(readingField);
 
         fields.add(new JLabel("Note (Optional):"));
@@ -241,7 +241,7 @@ public class ReadingView extends JFrame {
 
         searchPanel.setOpaque(false);
 
-        searchPanel.add(new JLabel("Search by Date:"));
+        searchPanel.add(new JLabel("Search date/month:"));
         searchPanel.add(searchField);
 
         styleButton(searchButton, PRIMARY, Color.WHITE);

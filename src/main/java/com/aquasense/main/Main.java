@@ -10,8 +10,16 @@ import javax.swing.UIManager;
 /** Starting point of AquaSense: sets the modern look, then opens the Login screen. */
 public class Main {
     public static void main(String[] args) {
+        if(java.util.Arrays.asList(args).contains("--demo")) com.aquasense.dao.DBConnection.enableDemoMode();
         applyModernLook();
         SwingUtilities.invokeLater(() -> {
+            try {
+                if(com.aquasense.dao.DBConnection.isDemoMode()) com.aquasense.dao.DemoDataSetup.ensure();
+                com.aquasense.dao.SchemaMigration.ensure();
+            } catch (java.sql.SQLException ex) {
+                javax.swing.JOptionPane.showMessageDialog(null, "Database upgrade failed. Start MySQL and check database setup.\n"+ex.getMessage());
+                return;
+            }
             LoginView loginView = new LoginView();
             new UserController(loginView);
             loginView.setVisible(true);

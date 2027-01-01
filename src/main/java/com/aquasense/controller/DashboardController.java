@@ -94,170 +94,78 @@ public class DashboardController {
         this(view, userName, DEMO_USER_ID);
     }
 
-    /** Fills the dashboard with real values from the database. */
+    private com.aquasense.util.UsageSummary summary;
     public void loadDashboard() {
         try {
-            User user = userDAO.findById(userId);
-            if (user != null) {
-                userName = user.getFullName();
-            }
-            String state = (user != null && user.getState() != null) ? user.getState() : DEFAULT_STATE;
-            double baseline = (user != null) ? user.getBaselineUsage() : 0;
-            householdSize = (user != null && user.getHouseholdSize() > 0) ? user.getHouseholdSize() : 1;
-
-            List<MeterReading> readings = readingDAO.getAllReadings(userId);
-            List<TariffRate> rates = tariffDAO.getRatesByState(state);
-            String billNote = state + " tiered rates";
-            if (rates.isEmpty()) {
-                // no tariff added for this state yet: use the default (Melaka) rates
-                rates = tariffDAO.getRatesByState(DEFAULT_STATE);
-                billNote = DEFAULT_STATE + " rates (default)";
-            }
-            // the state whose rates (and minimum charge) are really used
-            lastState = billNote.startsWith(state) ? state : DEFAULT_STATE;
-
-            readingsCache = readings;
-            Map<YearMonth, Double> monthly = UsageAnalyzer.monthlyUsage(readings);
-            fillMonthDropdown(monthly);
+            User user=userDAO.findById(userId);
+            if(user==null) throw new SQLException("User not found");
+            userName=user.getFullName(); householdSize=Math.max(1,user.getHouseholdSize());
+            readingsCache=readingDAO.getAllReadings(userId);
+            List<YearMonth> months=com.aquasense.util.HistoryPeriods.months(readingsCache,user.getBaselineMonth(),YearMonth.now());
+            if(!months.contains(selectedMonth)) selectedMonth=YearMonth.now();
+            fillMonthDropdown(months);
             view.setWelcomeName(userName);
-            view.setTodayText("Today: " + LocalDate.now().format(TODAY_LABEL));
-            if (!selectedMonth.equals(YearMonth.now())) {
-                showFinishedMonth(selectedMonth, monthly, rates, billNote, baseline);
-                lastRates = rates;
-                lastState = billNote.startsWith(state) ? state : DEFAULT_STATE;
-                showUsageChart(monthly, YearMonth.now(),
-                        projectionFor(readings, YearMonth.now()));
-                return;
-            }
-            view.setMonthHint("This month is not finished, so the 3rd card is a projection.");
-
-            // 1. usage this month so far
-            YearMonth thisMonth = YearMonth.now();
-            UsageAnalyzer.MonthSoFar soFar = UsageAnalyzer.usageSoFar(readings, thisMonth);
-
-            // 2. last month's usage (from readings, or the value given at registration)
-            double lastMonthUsage = monthly.getOrDefault(thisMonth.minusMonths(1), baseline);
-
-            // 3. bill so far, projection and projected bill (Piya's calculation rules)
-            double billSoFar = BillCalculator.calculateBill(soFar.usage, rates);
-            double projectedUsage = BillCalculator.projectMonthEnd(
-                    soFar.usage, soFar.daysCounted, thisMonth.lengthOfMonth());
-            double projectedBill = BillCalculator.calculateBill(projectedUsage, rates);
-            if (projectedUsage > 0) {
-                // a full monthly bill is never lower than the minimum charge
-                projectedBill = BillCalculator.applyMinimumCharge(
-                        projectedBill, BillCalculator.minimumChargeFor(lastState));
-            }
-            lastRates = rates;
-            lastState = billNote.startsWith(state) ? state : DEFAULT_STATE;
-            lastSoFar = soFar;
-            lastProjected = projectedUsage;
-            lastMonthUsageShown = lastMonthUsage;
-            double percentChange = BillCalculator.percentChange(projectedUsage, lastMonthUsage);
-
-            // 4. show the numbers
-            String monthName = thisMonth.format(SHORT_MONTH);
-            view.setCardTitles("Usage (" + monthName + ")",
-                    "Bill So Far (" + monthName + ")",
-                    "Projected End of " + monthName,
-                    "vs Last Month (" + thisMonth.minusMonths(1).format(SHORT_MONTH) + ")");
-            view.setUsageThisMonth(soFar.usage);
-            boolean hasReadingThisMonth = soFar.latestReadingDate != null;
-            if (readings.isEmpty()) {
-                view.setUsageNote("add your first meter reading");
-            } else if (!hasReadingThisMonth) {
-                view.setUsageNote("no reading yet this month");
+            view.setTodayText("Today: "+LocalDate.now().format(TODAY_LABEL));
+            summary=new com.aquasense.util.UsageSummary(readingsCache,user,selectedMonth,tariffDAO.getSchedule(user.getState(),selectedMonth));
+            com.aquasense.util.UsageSummary x=summary;
+            String name=selectedMonth.format(SHORT_MONTH);
+            view.setCardTitles("Recorded usage ("+name+")","Tiered charge on covered usage",
+                x.current?"Projected end of "+name:"Estimated monthly bill",
+                "vs "+selectedMonth.minusMonths(1).format(SHORT_MONTH));
+            view.setUsageThisMonth(x.period.usage);
+            view.setUsageNote(x.period.daysCounted+" / "+selectedMonth.lengthOfMonth()+" days covered");
+            if(!x.period.available()) view.setUsageNote("Need two dated readings");
+            view.setBillSoFar(x.tiered);
+            view.setBillNote(x.billNote());
+            if(x.current) view.setProjection(x.fullUsage,x.fullBill);
+            else view.setFinalMonth(x.fullUsage,x.fullBill);
+            if(Double.isFinite(x.change)) view.setComparison(x.change,x.previous);
+            else view.setComparisonUnavailable(x.previous);
+            view.setMonthHint(x.current ? (x.period.available() ? "Projection uses covered days. Open Bill Calculation for the formula." : "Add a dated meter reading; two readings are needed for usage.") : "Historical estimates: full bill requires full-month coverage.");
+            com.aquasense.util.UsageSummary now = x.current ? x : new com.aquasense.util.UsageSummary(readingsCache,user,YearMonth.now(),null);
+            boolean high=BillCalculator.isHighUsage(now.fullUsage,now.previous);
+            String key=String.format(Locale.ROOT,"%s|%.8f|%.8f|%s|%d",now.month,now.fullUsage,now.previous,now.period.latestReadingDate,now.period.daysCounted);
+            key=java.util.UUID.nameUUIDFromBytes(key.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+            String message=String.format(Locale.US,"Projected %.2f m3 vs %.2f m3 last month. Check usage. Coverage ends %s.",now.fullUsage,now.previous,now.period.latestReadingDate);
+            boolean fresh=false;
+            try { fresh=alertDAO.sync(userId,now.month,key,high,now.fullUsage,now.previous,message); }
+            catch(SQLException ex) { view.showError("Usage calculated, but alert history could not be saved: "+ex.getMessage()); }
+            if(x.current) {
+                showSmartInsights(readingsCache,x.period.usage,(int)x.period.daysCounted,x.fullUsage,high);
+                if(high) {
+                    view.showAlert(message);
+                    if(fresh) DesktopNotifier.notify("alert-"+userId+"-"+key,"AquaSense: high usage",message,true);
+                } else view.hideAlert();
             } else {
-                view.setUsageNote("from 1 to " + soFar.latestReadingDate.format(DAY_LABEL));
+                view.hideAlert(); view.hideReminder(); view.setLitresPerPerson(Double.NaN,householdSize,false);
+                view.setTarget(TargetStore.getTarget(userId),Double.NaN);
+                view.setLeakCheck("Current month only","Select current month for leak check",false);
+                view.setTips(java.util.Collections.singletonList("Historical usage is estimated when reading intervals span months."));
             }
-            view.setBillSoFar(billSoFar);
-            view.setBillNote(billNote);
-            view.setProjection(projectedUsage, projectedBill);
-            if (hasReadingThisMonth) {
-                view.setComparison(percentChange, lastMonthUsage);
-            } else {
-                view.setComparisonUnavailable(lastMonthUsage);
-            }
-
-            // 5. high-usage alert (only when there is data for this month)
-            boolean highUsage = hasReadingThisMonth && BillCalculator.isHighUsage(projectedUsage, lastMonthUsage);
-            showSmartInsights(readings, soFar.usage, (int) soFar.daysCounted, projectedUsage, highUsage);
-            if (highUsage) {
-                DesktopNotifier.notify("alert-" + LocalDate.now(), "AquaSense: high water usage",
-                        String.format("Projected %.1f m³ this month vs %.1f m³ last month. Check for leaks.",
-                                projectedUsage, lastMonthUsage), true);
-                view.showAlert(String.format("High usage alert: projected %.1f m³ this month is much higher "
-                        + "than last month (%.1f m³).<br>Please check for leaks or wastage.",
-                        projectedUsage, lastMonthUsage));
-                saveAlertOncePerDay(projectedUsage, lastMonthUsage,
-                        latestReadingText(readings, soFar.latestReadingDate));
-            } else {
-                view.hideAlert();
-            }
-
-            // 6. chart: last months + this month's projection
-            showUsageChart(monthly, thisMonth, projectedUsage);
-
-        } catch (SQLException ex) {
-            view.setWelcomeName(userName);
-            view.showError("Could not load your water data from the database.\n"
-                    + "Please make sure MySQL (XAMPP) is running.\n\n" + ex.getMessage());
-        }
-    }
-
-    /**
-     * Saves the high-usage alert to the database (for Alert History),
-     * but only once per day, so opening the dashboard again does not add duplicates.
-     */
-    /** e.g. "3 Dec 2026 (1274 m³)" - the reading the projection is based on. */
-    private String latestReadingText(List<MeterReading> readings, LocalDate date) {
-        for (MeterReading r : readings) {
-            if (r.getReadingDate().equals(date)) {
-                return String.format("%s (%.0f m³)", date.format(DAY_LABEL), r.getReadingValue());
-            }
-        }
-        return date == null ? "-" : date.format(DAY_LABEL);
-    }
-
-    private void saveAlertOncePerDay(double projectedUsage, double lastMonthUsage, String readingText) {
-        try {
-            LocalDate today = LocalDate.now();
-            for (Alert old : alertDAO.getAlertsByUser(userId)) {
-                if (today.equals(old.getAlertDate())) {
-                    return;   // already saved today
-                }
-            }
-            String message = String.format("Projected %.1f m³ is much higher than last month (%.1f m³). "
-                    + "Check for leaks or wastage. Based on your reading on %s.",
-                    projectedUsage, lastMonthUsage, readingText);
-            alertDAO.addAlert(new Alert(0, userId, today, projectedUsage, lastMonthUsage, message));
-        } catch (SQLException ex) {
-            // Database not available: the alert banner still shows, it just isn't saved.
-            System.err.println("Could not save alert: " + ex.getMessage());
+            showUsageChart(selectedMonth,x.current,x.fullUsage);
+        } catch(SQLException ex) {
+            summary=null;
+            view.setUsageThisMonth(Double.NaN); view.setBillSoFar(Double.NaN); view.setProjection(Double.NaN,Double.NaN);
+            view.setComparisonUnavailable(Double.NaN); view.hideAlert();
+            view.showError("Could not load dashboard: "+ex.getMessage());
         }
     }
 
     /** Builds the monthly usage bar chart and puts it on the dashboard. */
-    private void showUsageChart(Map<YearMonth, Double> monthly, YearMonth thisMonth, double projectedUsage) {
+    private void showUsageChart(YearMonth thisMonth, boolean current, double projectedUsage) {
         // 1. The data: one bar per month (finished months from readings, this month = projection)
         DefaultCategoryDataset data = new DefaultCategoryDataset();
-        List<YearMonth> pastMonths = new ArrayList<>();
-        for (YearMonth month : monthly.keySet()) {
-            if (month.isBefore(thisMonth)) {
-                pastMonths.add(month);
-            }
-        }
-        int from = Math.max(0, pastMonths.size() - (CHART_MONTHS - 1));
-        for (YearMonth month : pastMonths.subList(from, pastMonths.size())) {
-            data.addValue(monthly.get(month), "Usage (m³)", month.format(MONTH_LABEL));
-        }
-        if (projectedUsage > 0 || !pastMonths.isEmpty()) {
-            data.addValue(projectedUsage, "Usage (m³)", thisMonth.format(MONTH_LABEL) + "*");
+        for(int i=CHART_MONTHS-1;i>=0;i--) {
+            YearMonth m=thisMonth.minusMonths(i);
+            UsageAnalyzer.MonthSoFar period=UsageAnalyzer.usageSoFar(readingsCache,m);
+            Double value= i==0 && current ? (Double.isFinite(projectedUsage)?projectedUsage:null) : (period.available()?period.usage:null);
+            String label=m.format(SHORT_MONTH)+(i==0 && current?"*":period.available() && (!period.complete(m)||period.apportioned)?"†":"");
+            data.addValue((Number)value,"Usage (m³)",label);
         }
 
         // 2. Make the bar chart: title, x-axis label, y-axis label, data
         JFreeChart chart = ChartFactory.createBarChart(
-                "Monthly Water Usage  (* = projected)", "Month", "Usage (m³)", data);
+                "Monthly Usage (* projected; † partial/estimated)", "Month", "Usage (m³)", data);
 
         // 3. Make it look nice: white background, AquaSense blue bars
         CategoryPlot plot = chart.getCategoryPlot();
@@ -309,6 +217,7 @@ public class DashboardController {
         view.addChartsListener(e -> {
             UsageChartView chartView = new UsageChartView();
             new ChartController(chartView, userId);
+            refreshWhenClosed(chartView);
             chartView.setVisible(true);
         });
 
@@ -316,6 +225,7 @@ public class DashboardController {
         view.addAlertsListener(e -> {
             AlertHistoryView alertView = new AlertHistoryView();
             new AlertHistoryController(alertView, userId);
+            refreshWhenClosed(alertView);
             alertView.setVisible(true);
         });
 
@@ -323,6 +233,7 @@ public class DashboardController {
         view.addReportListener(e -> {
             ReportView reportView = new ReportView();
             new ReportController(reportView, userId);
+            refreshWhenClosed(reportView);
             reportView.setVisible(true);
         });
 
@@ -364,7 +275,7 @@ public class DashboardController {
         double target = TargetStore.getTarget(userId);
         view.setTarget(target, projected);
         if (target > 0 && projected > target && selectedMonth.equals(YearMonth.now())) {
-            DesktopNotifier.notify("target-" + LocalDate.now(), "AquaSense: target warning",
+            DesktopNotifier.notify("target-" + userId + "-" + LocalDate.now(), "AquaSense: target warning",
                     String.format("You are heading for %.1f m³, above your %.0f m³ target.", projected, target),
                     true);
         }
@@ -376,10 +287,10 @@ public class DashboardController {
         } else if (leak.possibleLeak) {
             view.setLeakCheck("Possible leak!", String.format("%.2f m³/day now vs usual %.2f m³/day",
                     leak.latestPerDay, leak.usualPerDay), true);
-            DesktopNotifier.notify("leak-" + LocalDate.now(), "AquaSense: possible leak",
+            DesktopNotifier.notify("leak-" + userId + "-" + LocalDate.now(), "AquaSense: possible leak",
                     "Your daily water use suddenly jumped. Check taps, toilet and pipes.", true);
         } else {
-            view.setLeakCheck("No leak found", String.format("%.2f m³/day (usual %.2f)",
+            view.setLeakCheck("No spike detected", String.format("%.2f m³/day (usual %.2f)",
                     leak.latestPerDay, leak.usualPerDay), false);
         }
 
@@ -391,7 +302,7 @@ public class DashboardController {
                     : "Reminder: your last meter reading was " + daysSince
                       + " days ago. Add a new one so AquaSense can warn you in time.";
             view.showReminder(text);
-            DesktopNotifier.notify("reminder-" + LocalDate.now(), "AquaSense reminder", text, false);
+            DesktopNotifier.notify("reminder-" + userId + "-" + LocalDate.now(), "AquaSense reminder", text, false);
         } else {
             view.hideReminder();
         }
@@ -407,7 +318,7 @@ public class DashboardController {
         }
         try {
             double value = Double.parseDouble(text.trim());
-            if (value < 0 || value > 1000) {
+            if (!Double.isFinite(value) || value < 0 || value > 1000) {
                 throw new NumberFormatException();
             }
             TargetStore.setTarget(userId, value);
@@ -418,102 +329,32 @@ public class DashboardController {
     }
 
     /** Month names in the dropdown: this month first, then every month that has usage. */
-    private void fillMonthDropdown(Map<YearMonth, Double> monthly) {
-        List<String> names = new ArrayList<>();
-        names.add(YearMonth.now().format(FULL_MONTH));
-        List<YearMonth> months = new ArrayList<>(monthly.keySet());
-        java.util.Collections.sort(months, java.util.Collections.reverseOrder());
-        for (YearMonth m : months) {
-            if (!m.equals(YearMonth.now())) {
-                names.add(m.format(FULL_MONTH));
-            }
-        }
-        view.setMonthOptions(names, selectedMonth.format(FULL_MONTH));
+    private void fillMonthDropdown(List<YearMonth> months) {
+        List<String> names=new ArrayList<>();
+        for(YearMonth m:months) names.add(m.format(FULL_MONTH));
+        view.setMonthOptions(names,selectedMonth.format(FULL_MONTH));
     }
 
-    /** Projected usage for a month (used for the chart's "*" bar). */
-    private double projectionFor(List<MeterReading> readings, YearMonth month) {
-        UsageAnalyzer.MonthSoFar s = UsageAnalyzer.usageSoFar(readings, month);
-        return BillCalculator.projectMonthEnd(s.usage, s.daysCounted, month.lengthOfMonth());
-    }
-
-    /** Cards for a month that is already finished: real usage and the final bill. */
-    private void showFinishedMonth(YearMonth month, Map<YearMonth, Double> monthly,
-                                   List<TariffRate> rates, String billNote, double baseline) {
-        double usage = monthly.getOrDefault(month, 0.0);
-        double previous = monthly.getOrDefault(month.minusMonths(1), baseline);
-        double tiered = BillCalculator.calculateBill(usage, rates);
-        double finalBill = usage > 0
-                ? BillCalculator.applyMinimumCharge(tiered, BillCalculator.minimumChargeFor(lastState)) : 0;
-        String name = month.format(SHORT_MONTH);
-        view.setCardTitles("Usage (" + name + ")", "Tiered Bill (" + name + ")",
-                "Final Bill (" + name + ")",
-                "vs " + month.minusMonths(1).format(SHORT_MONTH));
-        view.setUsageThisMonth(usage);
-        view.setUsageNote("whole month, 1 - " + month.atEndOfMonth().format(DAY_LABEL));
-        view.setBillSoFar(tiered);
-        view.setBillNote(billNote);
-        view.setFinalMonth(usage, finalBill);
-        if (previous > 0) {
-            view.setComparison(BillCalculator.percentChange(usage, previous), previous);
-        } else {
-            view.setComparisonUnavailable(previous);
-        }
-        view.hideAlert();
-        showSmartInsights(readingsCache, usage, month.lengthOfMonth(), usage, false);
-        view.setMonthHint("Finished month: real usage and final bill.");
-        // the Bill Calculation window shows this month too
-        lastSoFar = new UsageAnalyzer.MonthSoFar(usage, month.lengthOfMonth(), month.atEndOfMonth());
-        lastProjected = usage;
-        lastMonthUsageShown = previous;
-    }
-
-    /** Opens the "How is my bill calculated?" window with this month's numbers. */
     private void showBillBreakdown() {
-        if (lastSoFar == null) {
-            view.showError("Your data is not loaded yet. Please click Dashboard first.");
-            return;
-        }
-        YearMonth thisMonth = selectedMonth;
-        BillBreakdownView breakdown = new BillBreakdownView(view);
-        breakdown.setTitleText("Bill for " + thisMonth.format(FULL_MONTH) + "  (" + lastState + " tariff)");
-        breakdown.setRows(BillCalculator.breakdown(lastSoFar.usage, lastRates));
-        double billSoFar = BillCalculator.calculateBill(lastSoFar.usage, lastRates);
-        breakdown.setTotalText(String.format("Water used so far: %.1f m³     Bill so far: RM %.2f",
-                lastSoFar.usage, billSoFar));
-
-        String upTo = lastSoFar.latestReadingDate == null ? "-" : lastSoFar.latestReadingDate.format(DAY_LABEL);
-        double projectedBill = BillCalculator.calculateBill(lastProjected, lastRates);
-        double finalBill = lastProjected > 0
-                ? BillCalculator.applyMinimumCharge(projectedBill, BillCalculator.minimumChargeFor(lastState)) : 0;
-        String html = "<html><body style='width:470px'>"
-            + "<b>Step 1 - Water used:</b> new reading minus old reading, shared out by day so this month "
-            + "only counts its own days "
-            + String.format("= <b>%.1f m³</b> (readings up to %s).<br><br>", lastSoFar.usage, upTo)
-            + "<b>Step 2 - Tiered bill:</b> each block is charged at its own rate (table above), "
-            + "then the amounts are added up.<br><br>"
-            + "<b>Step 3 - Projection:</b> usage so far ÷ days counted × days in month<br>"
-            + String.format("= %.1f ÷ %d × %d = <b>%.1f m³</b> by month end.<br><br>",
-                    lastSoFar.usage, lastSoFar.daysCounted, thisMonth.lengthOfMonth(), lastProjected)
-            + String.format("<b>Step 4 - Estimated full bill:</b> tiered bill of %.1f m³ = RM %.2f. ",
-                    lastProjected, projectedBill)
-            + String.format("Minimum charge is RM %.2f, so the estimate is <b>RM %.2f</b>.<br><br>",
-                    BillCalculator.minimumChargeFor(lastState), finalBill)
-            + String.format("<b>Step 5 - Alert check:</b> an alert shows if the projection is more than "
-                    + "30%% above last month (%.1f m³ × 1.3 = %.1f m³).",
-                    lastMonthUsageShown, lastMonthUsageShown * BillCalculator.ALERT_THRESHOLD)
-            + "<br><br><i>Tariff source: Syarikat Air Melaka Berhad (SAMB), domestic rates from 1 Aug 2025.</i>"
-            + "</body></html>";
-        breakdown.setStepsHtml(html);
-        breakdown.setVisible(true);
+        if(summary==null) { view.showError("Dashboard data is unavailable."); return; }
+        com.aquasense.util.UsageSummary x=summary;
+        BillBreakdownView b=new BillBreakdownView(view);
+        b.setTitleText((x.current?"Projected monthly bill: ":"Estimated monthly bill: ")+x.month.format(FULL_MONTH));
+        if(x.schedule!=null && Double.isFinite(x.fullUsage))
+            b.setRows(BillCalculator.breakdown(x.fullUsage,x.schedule.rates));
+        b.setTotalText("Estimated full-month bill (incl. minimum): "+com.aquasense.util.UsageSummary.money(x.fullBill));
+        b.setStepsHtml("<html><body style='width:560px'><b>1. Measured consumption:</b> subtract consecutive cumulative meter readings. Allocate intervals spanning months by average daily use.<br><br><b>2. Coverage:</b> "+x.period.description(x.month)
+            +"<br>Measured/allocated usage: "+com.aquasense.util.UsageSummary.fmt(x.period.usage,"m³")
+            +"<br><br><b>3. Monthly usage:</b> "+x.projectionExplanation()
+            +"<br><br><b>4. Monthly bill:</b> the table applies the published tariff to the full-month estimate; "+x.billNote()+"."
+            +"<br><br><b>5. Comparison:</b> "+x.comparisonExplanation()+"<br><br>High usage: more than 30% above the previous comparable month (project rule). Estimate only, not an official invoice.</body></html>");
+        b.setVisible(true);
     }
-
-    /** Reloads the dashboard numbers after another window (readings, profile) is closed. */
     private void refreshWhenClosed(JFrame window) {
+        view.setVisible(false);
         window.addWindowListener(new WindowAdapter() {
-            @Override
-            public void windowClosed(WindowEvent e) {
-                loadDashboard();
+            @Override public void windowClosed(WindowEvent e) {
+                if(view.isDisplayable()){ view.setVisible(true); loadDashboard(); }
             }
         });
     }

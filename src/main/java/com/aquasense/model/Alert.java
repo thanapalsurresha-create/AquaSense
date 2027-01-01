@@ -10,6 +10,9 @@ public class Alert {
     private double projectedUsage;
     private double lastMonthUsage;
     private String message;
+    private java.time.YearMonth usageMonth;
+    public java.time.YearMonth getUsageMonth(){return usageMonth;}
+    public void setUsageMonth(java.time.YearMonth m){usageMonth=m;}
 
     public Alert() {
     }

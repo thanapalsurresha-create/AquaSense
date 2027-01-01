@@ -35,23 +35,20 @@ public class ReportController {
     private String username = "-";
     private String state = "Melaka";
 
-    // Monthly usage worked out from the user's meter readings
-    private Map<YearMonth, Double> monthlyUsage;
-
-    // Tariff blocks for the user's state
-    private List<TariffRate> rates = new ArrayList<>();
-
-    // Raw readings and last month's usage from registration (same as the Dashboard)
-    private List<MeterReading> readings = new ArrayList<>();
-    private double baseline = 0;
-    private String tariffState = "Melaka";   // state whose rates are really used
-
     public ReportController(ReportView view, int userId) {
 
         this.view = view;
         this.userId = userId;
 
-        loadData();
+        try {
+            User u=new UserDAO().findById(userId);
+            List<YearMonth> months=com.aquasense.util.HistoryPeriods.months(new ReadingDAO().getAllReadings(userId),u==null?null:u.getBaselineMonth(),YearMonth.now());
+            view.getCmbYear().removeAllItems();
+            java.util.Set<Integer> years=new java.util.LinkedHashSet<>();
+            for(YearMonth m:months) years.add(m.getYear());
+            for(Integer year:years) view.getCmbYear().addItem(year);
+        } catch(SQLException ex) { view.displaySummary("Unable to list historical years: "+ex.getMessage()); }
+        view.getCmbYear().setSelectedItem(YearMonth.now().getYear());
 
         // Start on the current month
         view.getCmbMonth().setSelectedIndex(
@@ -66,47 +63,6 @@ public class ReportController {
     // Used for testing without login: shows the demo household
     public ReportController(ReportView view) {
         this(view, DEMO_USER_ID);
-    }
-
-    // Load user, readings and tariff rates from MySQL
-    private void loadData() {
-
-        monthlyUsage = new java.util.LinkedHashMap<>();
-
-        try {
-            User user = new UserDAO().findById(userId);
-
-            if (user != null) {
-                username = user.getFullName();
-                if (user.getState() != null) {
-                    state = user.getState();
-                }
-                baseline = user.getBaselineUsage();
-            }
-
-            readings = new ReadingDAO().getAllReadings(userId);
-
-            monthlyUsage = UsageAnalyzer.monthlyUsage(readings);
-
-            rates = new TariffDAO().getRatesByState(state);
-            tariffState = state;
-            if (rates.isEmpty()) {
-                // no tariff for this state yet: use Melaka, like the Dashboard
-                rates = new TariffDAO().getRatesByState("Melaka");
-                tariffState = "Melaka";
-            }
-
-        } catch (SQLException e) {
-
-            JOptionPane.showMessageDialog(
-                view,
-                "Could not load report data.\n" +
-                "Please make sure MySQL (XAMPP) is running.\n\n" +
-                e.getMessage(),
-                "Database Error",
-                JOptionPane.ERROR_MESSAGE
-            );
-        }
     }
 
     // Initialize button events
@@ -168,174 +124,37 @@ public class ReportController {
         );
     }
 
-    // Get current month usage (0 if there are no readings for that month)
-    private double getCurrentUsage() {
-
-        if (isCurrentMonth()) {
-            return UsageAnalyzer.usageSoFar(readings, getSelectedYearMonth()).usage;
-        }
-        return monthlyUsage.getOrDefault(
-            getSelectedYearMonth(), 0.0
-        );
-    }
-
-    // Get previous month usage
-    private double getPreviousUsage() {
-
-        return monthlyUsage.getOrDefault(
-            getSelectedYearMonth().minusMonths(1),
-            isCurrentMonth() ? baseline : 0.0
-        );
-    }
-
-    // True when the selected month is the month we are in now (not finished yet)
-    private boolean isCurrentMonth() {
-        return getSelectedYearMonth().equals(YearMonth.now());
-    }
-
-    // Projected month-end usage for the current month (same rule as the Dashboard)
-    private double getProjectedUsage() {
-        YearMonth month = getSelectedYearMonth();
-        UsageAnalyzer.MonthSoFar soFar = UsageAnalyzer.usageSoFar(readings, month);
-        return BillCalculator.projectMonthEnd(
-            soFar.usage, soFar.daysCounted, month.lengthOfMonth());
-    }
-
-    // Usage used for the comparison: projection for this month, real usage for past months
-    private double getComparedUsage() {
-        return isCurrentMonth() ? getProjectedUsage() : getCurrentUsage();
-    }
-
-    // Get previous month name
-    private String getPreviousMonth() {
-
-        YearMonth selectedMonth = YearMonth.of(
-            getSelectedYear(),
-            getSelectedMonthIndex() + 1
-        );
-
-        return selectedMonth.minusMonths(1).format(
-            DateTimeFormatter.ofPattern(
-                "MMMM yyyy", Locale.ENGLISH
-            )
-        );
-    }
-
-    // Get estimated bill (tiered rates for the user's state)
-    private double getEstimatedBill() {
-
-        // this month: bill for the projected month-end usage; past months: the real bill
-        double usage = getComparedUsage();
-        double bill = BillCalculator.calculateBill(usage, rates);
-        if (usage > 0) {
-            // a monthly bill is never lower than the minimum charge
-            bill = BillCalculator.applyMinimumCharge(bill, BillCalculator.minimumChargeFor(tariffState));
-        }
-        return bill;
-    }
-
-    // Display report summary
+    private com.aquasense.util.UsageSummary summary;
     private void displaySummary() {
-
-        double currentUsage = getCurrentUsage();
-
-        double previousUsage = getPreviousUsage();
-
-        double estimatedBill = getEstimatedBill();
-
-        String difference = "N/A";
-
-        if (previousUsage > 0) {
-
-            double percentage =
-                ((getComparedUsage() - previousUsage)
-                    / previousUsage) * 100;
-
-            difference = String.format(
-                Locale.US, "%+.2f%%", percentage
-            );
-        }
-
-        StringBuilder summary = new StringBuilder();
-
-        summary.append(
-            "MONTHLY WATER USAGE SUMMARY REPORT\n"
-        );
-
-        summary.append(
-            "===================================\n\n"
-        );
-
-        summary.append("Username          : ")
-               .append(username).append("\n");
-
-        summary.append("State             : ")
-               .append(state).append("\n");
-
-        summary.append("Report Period     : ")
-               .append(getSelectedMonth())
-               .append(" ")
-               .append(getSelectedYear())
-               .append("\n");
-
-        summary.append("Previous Period   : ")
-               .append(getPreviousMonth())
-               .append("\n\n");
-
-        summary.append("WATER USAGE INFORMATION\n");
-
-        summary.append(
-            "-----------------------------------\n"
-        );
-
-        summary.append(String.format(
-            Locale.US,
-            "Previous Usage    : %.2f m3\n",
-            previousUsage
-        ));
-
-        summary.append(String.format(
-            Locale.US,
-            "Current Usage     : %.2f m3%s\n",
-            currentUsage,
-            getSelectedYearMonth().equals(YearMonth.now())
-                ? "  (so far, month not finished)"
-                : ""
-        ));
-
-        if (isCurrentMonth()) {
-            summary.append(String.format(
-                Locale.US,
-                "Projected Usage   : %.2f m3  (by end of month)\n",
-                getProjectedUsage()
-            ));
-        }
-
-        summary.append(isCurrentMonth() ? "Projected vs Last: " : "Usage Difference  : ")
-               .append(difference)
-               .append("\n");
-
-        summary.append(String.format(
-            Locale.US,
-            "Estimated Bill    : RM %.2f%s\n\n",
-            estimatedBill,
-            isCurrentMonth() ? "  (projected month-end bill)" : ""
-        ));
-
-        summary.append(
-            "Data Source: AquaSense database (meter readings)\n\n"
-        );
-
-        summary.append(
-            "Click Export PDF to save the report."
-        );
-
-        view.displaySummary(summary.toString());
+        try {
+            User u=new UserDAO().findById(userId);
+            if(u==null)throw new SQLException("User not found.");
+            username=u.getFullName();state=u.getState();
+            YearMonth m=getSelectedYearMonth();
+            summary=null;
+            if(m.isAfter(YearMonth.now())) { view.displaySummary("Future month unavailable."); return; }
+            summary=new com.aquasense.util.UsageSummary(new ReadingDAO().getAllReadings(userId),u,m,new TariffDAO().getSchedule(state,m));
+            view.displaySummary(reportText(summary));
+        }catch(SQLException ex){summary=null;view.displaySummary("Cannot load report: "+ex.getMessage());}
+    }
+    private String reportText(com.aquasense.util.UsageSummary x){
+        return "MONTHLY WATER USAGE SUMMARY REPORT\n===================================\n\n"
+            +"Username: "+username+"\nState: "+state+"\nReport period: "+x.month+"\n"
+            +"Coverage: "+x.period.description(x.month)+"\n"
+            +"Recorded/allocated usage: "+com.aquasense.util.UsageSummary.fmt(x.period.usage,"m³")+"\n"
+            +"Previous month ("+x.month.minusMonths(1)+"): "+com.aquasense.util.UsageSummary.fmt(x.previous,"m³")+" ("+x.previousSource+")\n"
+            +(x.current?"Projected":"Full-month")+" usage: "+com.aquasense.util.UsageSummary.fmt(x.fullUsage,"m³")+"\n"
+            +"Comparable change: "+com.aquasense.util.UsageSummary.fmt(x.change,"%")+"\n"
+            +"Tiered charge on covered usage: "+com.aquasense.util.UsageSummary.money(x.tiered)+"\n"
+            +"Estimated monthly bill: "+com.aquasense.util.UsageSummary.money(x.fullBill)+"\n"
+            +x.projectionExplanation()+"\n"+x.comparisonExplanation()+"\n"+x.billNote()+"\n\nEstimate only; not an official water bill.";
     }
 
     // Export report to PDF
     private void exportPDF() {
 
+        displaySummary();
+        if(summary==null){ JOptionPane.showMessageDialog(view,"No report available for this period."); return;}
         JFileChooser fileChooser = new JFileChooser();
 
         fileChooser.setDialogTitle(
@@ -352,7 +171,7 @@ public class ReportController {
 
         String fileName =
             "AquaSense_Report_" +
-            username + "_" +
+            username.replaceAll("[^A-Za-z0-9_-]","_") + "_" +
             getSelectedMonth() + "_" +
             getSelectedYear() + ".pdf";
 
@@ -398,18 +217,7 @@ public class ReportController {
 
         try {
 
-            PDFReportGenerator.generateReport(
-                file,
-                username,
-                state,
-                getSelectedMonth(),
-                getSelectedYear(),
-                getPreviousMonth(),
-                getCurrentUsage(),
-                getPreviousUsage(),
-                getEstimatedBill(),
-                isCurrentMonth() ? getProjectedUsage() : -1
-            );
+            PDFReportGenerator.generateReport(file,username,state,summary);
 
             JOptionPane.showMessageDialog(
                 view,

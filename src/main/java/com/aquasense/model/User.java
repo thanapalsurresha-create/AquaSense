@@ -11,6 +11,10 @@ public class User {
     private String state;
     private double baselineUsage;   // last month's usage (m3) entered at registration
 
+    private java.time.YearMonth baselineMonth;
+    public java.time.YearMonth getBaselineMonth() { return baselineMonth; }
+    public void setBaselineMonth(java.time.YearMonth month) { baselineMonth=month; }
+
     public User() {
     }
 

@@ -1,137 +1,77 @@
 package com.aquasense.util;
 
 import com.aquasense.model.MeterReading;
-import java.time.LocalDate;
-import java.time.YearMonth;
+import java.time.*;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
-/**
- * Turns meter readings into water usage.
- *
- * A meter reading is the TOTAL number on the meter (like a car's odometer),
- * so usage = this reading - the previous reading.
- * Example: 30 Nov = 1270 m3, 3 Dec = 1274 m3 -> 4 m3 used in December so far.
- */
+/** Cumulative readings are end-of-day observations. Consumption belongs to
+ * (previous reading date, current reading date], apportioned across months when needed. */
 public final class UsageAnalyzer {
-
-    private UsageAnalyzer() {
-        // utility class
-    }
-
-    /** Usage for the month that is still running (e.g. this month so far). */
+    private UsageAnalyzer() {}
     public static class MonthSoFar {
-        public final double usage;        // m3 used so far
-        public final long daysCounted;    // number of days that usage covers
-        public final LocalDate latestReadingDate;
-
-        public MonthSoFar(double usage, long daysCounted, LocalDate latestReadingDate) {
-            this.usage = usage;
-            this.daysCounted = daysCounted;
-            this.latestReadingDate = latestReadingDate;
+        public final double usage;
+        public final long daysCounted;
+        public final LocalDate latestReadingDate, coverageStart;
+        public final boolean apportioned;
+        public MonthSoFar(double usage, long days, LocalDate latest) {
+            this(usage, days, latest, latest == null ? null : latest.minusDays(days - 1), false);
+        }
+        private MonthSoFar(double usage, long days, LocalDate latest, LocalDate start, boolean apportioned) {
+            this.usage = usage; this.daysCounted = days; this.latestReadingDate = latest;
+            this.coverageStart = start; this.apportioned = apportioned;
+        }
+        public boolean available() { return daysCounted > 0; }
+        public boolean complete(YearMonth month) { return daysCounted == month.lengthOfMonth(); }
+        public String description(YearMonth month) {
+            if (!available()) return "No measurable interval (need two readings)";
+            return daysCounted + "/" + month.lengthOfMonth() + " days covered"
+                + " (" + coverageStart + " to " + latestReadingDate + ")"
+                + (apportioned ? "; estimated allocation across months" : "")
+                + (complete(month) ? "" : "; incomplete month");
         }
     }
-
-    /**
-     * Usage per month, oldest first.
-     *
-     * The water used between two readings is shared out evenly over the days
-     * between them, so each month only gets its own days.
-     * Example: 3 Dec = 1274, 4 Jan = 1303 -> 29 m3 over 32 days (0.906 m3 a day):
-     * December gets 28 days (25.4 m3) and January gets 4 days (3.6 m3).
-     */
-    public static Map<YearMonth, Double> monthlyUsage(List<MeterReading> readings) {
-        Map<YearMonth, Double> result = new LinkedHashMap<>();
-        List<MeterReading> sorted = sortByDate(readings);
+    public static MonthSoFar usageSoFar(List<MeterReading> readings, YearMonth month) {
+        return usageSoFar(readings, month, LocalDate.now());
+    }
+    public static MonthSoFar usageSoFar(List<MeterReading> readings, YearMonth month, LocalDate today) {
+        List<MeterReading> sorted = sorted(readings, today);
+        long days = 0; double usage = 0; LocalDate start = null, end = null;
+        boolean apportioned = false;
         for (int i = 1; i < sorted.size(); i++) {
-            addDailyShare(result, sorted.get(i - 1), sorted.get(i), null);
+            MeterReading a = sorted.get(i-1), b = sorted.get(i);
+            long interval = ChronoUnit.DAYS.between(a.getReadingDate(), b.getReadingDate());
+            double delta = b.getReadingValue() - a.getReadingValue();
+            if (interval <= 0 || !Double.isFinite(delta) || delta < 0) continue;
+            LocalDate from = a.getReadingDate().plusDays(1);
+            LocalDate to = b.getReadingDate();
+            LocalDate lo = from.isBefore(month.atDay(1)) ? month.atDay(1) : from;
+            LocalDate hi = to.isAfter(month.atEndOfMonth()) ? month.atEndOfMonth() : to;
+            if (hi.isBefore(lo)) continue;
+            long overlap = ChronoUnit.DAYS.between(lo, hi) + 1;
+            days += overlap; usage += delta * overlap / interval;
+            if (start == null) start = lo;
+            end = hi;
+            apportioned |= overlap != interval;
         }
-        for (Map.Entry<YearMonth, Double> e : result.entrySet()) {
-            e.setValue(Math.max(0, round2(e.getValue())));
-        }
+        return new MonthSoFar(days == 0 ? Double.NaN : usage, days, end, start, apportioned);
+    }
+    private static List<MeterReading> sorted(List<MeterReading> readings, LocalDate today) {
+        List<MeterReading> result = new ArrayList<>();
+        for (MeterReading r : readings)
+            if (r.getReadingDate() != null && !r.getReadingDate().isAfter(today)
+                && Double.isFinite(r.getReadingValue()) && r.getReadingValue() >= 0) result.add(r);
+        result.sort(Comparator.comparing(MeterReading::getReadingDate).thenComparing(MeterReading::getReadingId));
         return result;
     }
-
-    /** Usage so far in the given month (up to the latest reading in it), and how many days it covers. */
-    public static MonthSoFar usageSoFar(List<MeterReading> readings, YearMonth month) {
-        List<MeterReading> sorted = sortByDate(readings);
-        MeterReading start = lastReadingBefore(sorted, month.atDay(1));
-        MeterReading end = lastReadingOnOrBefore(sorted, month.atEndOfMonth());
-
-        if (start == null || end == null || end.getReadingDate().isBefore(month.atDay(1))) {
-            return new MonthSoFar(0, 0, null);   // no reading yet this month
+    public static Map<YearMonth, Double> monthlyUsage(List<MeterReading> readings) {
+        Map<YearMonth, Double> result = new LinkedHashMap<>();
+        List<MeterReading> s = sorted(readings, LocalDate.now());
+        if (s.size() < 2) return result;
+        for (YearMonth m = YearMonth.from(s.get(0).getReadingDate()); !m.isAfter(YearMonth.from(s.get(s.size()-1).getReadingDate())); m=m.plusMonths(1)) {
+            MonthSoFar x = usageSoFar(s,m);
+            if (x.available()) result.put(m,x.usage);
         }
-        double used = 0;
-        for (int i = 1; i < sorted.size(); i++) {
-            MeterReading a = sorted.get(i - 1);
-            MeterReading b = sorted.get(i);
-            if (b.getReadingDate().isAfter(end.getReadingDate())) {
-                break;   // after the latest reading of this month: not known yet
-            }
-            Map<YearMonth, Double> share = new LinkedHashMap<>();
-            addDailyShare(share, a, b, month);
-            used += share.getOrDefault(month, 0.0);
-        }
-        // days of this month covered: day 1 up to the latest reading
-        long days = ChronoUnit.DAYS.between(month.atDay(1), end.getReadingDate()) + 1;
-        return new MonthSoFar(round2(Math.max(0, used)), Math.max(1, days), end.getReadingDate());
-    }
-
-    /**
-     * Shares the usage between reading a and reading b evenly over the days after a,
-     * up to and including b's date. If onlyMonth is not null, only that month is added.
-     */
-    private static void addDailyShare(Map<YearMonth, Double> result, MeterReading a, MeterReading b,
-                                      YearMonth onlyMonth) {
-        long days = ChronoUnit.DAYS.between(a.getReadingDate(), b.getReadingDate());
-        if (days <= 0) {
-            return;
-        }
-        double perDay = (b.getReadingValue() - a.getReadingValue()) / days;
-        for (LocalDate d = a.getReadingDate().plusDays(1); !d.isAfter(b.getReadingDate()); d = d.plusDays(1)) {
-            YearMonth m = YearMonth.from(d);
-            if (onlyMonth == null || onlyMonth.equals(m)) {
-                result.merge(m, perDay, Double::sum);
-            }
-        }
-    }
-
-    // ---------------------------------------------------------------- helpers
-
-    private static List<MeterReading> sortByDate(List<MeterReading> readings) {
-        List<MeterReading> sorted = new ArrayList<>(readings);
-        sorted.sort(Comparator.comparing(MeterReading::getReadingDate)
-                .thenComparing(MeterReading::getReadingId));
-        return sorted;
-    }
-
-    /** Latest reading strictly before the given date. */
-    private static MeterReading lastReadingBefore(List<MeterReading> sorted, LocalDate date) {
-        MeterReading found = null;
-        for (MeterReading r : sorted) {
-            if (r.getReadingDate().isBefore(date)) {
-                found = r;
-            }
-        }
-        return found;
-    }
-
-    /** Latest reading on or before the given date. */
-    private static MeterReading lastReadingOnOrBefore(List<MeterReading> sorted, LocalDate date) {
-        MeterReading found = null;
-        for (MeterReading r : sorted) {
-            if (!r.getReadingDate().isAfter(date)) {
-                found = r;
-            }
-        }
-        return found;
-    }
-
-    private static double round2(double value) {
-        return Math.round(value * 100.0) / 100.0;
+        return result;
     }
 }

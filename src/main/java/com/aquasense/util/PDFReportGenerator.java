@@ -22,266 +22,39 @@ public class PDFReportGenerator {
     private static final Color BLUE =
         new Color(25, 75, 110);
 
-    public static void generateReport(
-            File file,
-            String username,
-            String state,
-            String month,
-            int year,
-            String previousMonth,
-            double currentUsage,
-            double previousUsage,
-            double estimatedBill,
-            double projectedUsage) throws Exception {
-        // projectedUsage: month-end projection for the current month, or -1 for a finished month
-        boolean monthNotFinished = projectedUsage >= 0;
-        double comparedUsage = monthNotFinished ? projectedUsage : currentUsage;
-
-        Document document = new Document(
-            PageSize.A4, 40, 40, 40, 40
-        );
-
-        try (FileOutputStream output =
-                new FileOutputStream(file)) {
-
-            PdfWriter.getInstance(document, output);
-
+    public static void generateReport(File file,String username,String state,UsageSummary x) throws Exception {
+        Document document=new Document(PageSize.A4,40,40,40,40);
+        try(FileOutputStream output=new FileOutputStream(file)){
+            PdfWriter.getInstance(document,output);
             document.open();
-
             try {
-
-                // Font styles
-                Font titleFont = new Font(
-                    Font.HELVETICA, 26, Font.BOLD, BLUE
-                );
-
-                Font subtitleFont = new Font(
-                    Font.HELVETICA, 15, Font.BOLD
-                );
-
-                Font sectionFont = new Font(
-                    Font.HELVETICA, 13, Font.BOLD, BLUE
-                );
-
-                Font normalFont = new Font(
-                    Font.HELVETICA, 11, Font.NORMAL
-                );
-
-                // Report title
-                Paragraph title = new Paragraph(
-                    "AQUASENSE", titleFont
-                );
-
-                title.setAlignment(Element.ALIGN_CENTER);
-
-                document.add(title);
-
-                Paragraph subtitle = new Paragraph(
-                    "Monthly Water Usage Summary Report",
-                    subtitleFont
-                );
-
-                subtitle.setAlignment(Element.ALIGN_CENTER);
-                subtitle.setSpacingAfter(20);
-
-                document.add(subtitle);
-
-                // User information
-                document.add(new Paragraph(
-                    "Username: " + username, normalFont
-                ));
-
-                document.add(new Paragraph(
-                    "State: " + state, normalFont
-                ));
-
-                document.add(new Paragraph(
-                    "Report Period: " + month + " " + year,
-                    normalFont
-                ));
-
-                document.add(new Paragraph(
-                    "Data Source: AquaSense database (meter readings)", normalFont
-                ));
-
-                // Usage summary section
-                Paragraph summary = new Paragraph(
-                    "1. Water Usage Summary", sectionFont
-                );
-
-                summary.setSpacingBefore(20);
-                summary.setSpacingAfter(10);
-
-                document.add(summary);
-
-                String difference = "N/A";
-
-                if (previousUsage > 0) {
-
-                    double percentage =
-                        ((comparedUsage - previousUsage)
-                        / previousUsage) * 100;
-
-                    difference = String.format(
-                        Locale.US, "%+.2f%%", percentage
-                    );
-                }
-
-                // Summary table
-                PdfPTable table = new PdfPTable(2);
-
-                table.setWidthPercentage(100);
-                table.setWidths(new float[]{2, 1});
-
-                addHeaderCell(table, "Description");
-                addHeaderCell(table, "Value");
-
-                addRow(
-                    table,
-                    "Previous Month Usage",
-                    String.format(
-                        Locale.US, "%.2f m3", previousUsage
-                    )
-                );
-
-                addRow(
-                    table,
-                    monthNotFinished ? "Current Month Usage (so far)" : "Current Month Usage",
-                    String.format(
-                        Locale.US, "%.2f m3", currentUsage
-                    )
-                );
-
-                if (monthNotFinished) {
-                    addRow(
-                        table,
-                        "Projected Month-End Usage",
-                        String.format(
-                            Locale.US, "%.2f m3", projectedUsage
-                        )
-                    );
-                }
-
-                addRow(
-                    table,
-                    monthNotFinished ? "Projected vs Last Month" : "Usage Difference",
-                    difference
-                );
-
-                addRow(
-                    table,
-                    monthNotFinished ? "Estimated Bill (projected)" : "Estimated Bill",
-                    String.format(
-                        Locale.US, "RM %.2f", estimatedBill
-                    )
-                );
-
+                Font title=new Font(Font.HELVETICA,24,Font.BOLD,BLUE);
+                Font normal=new Font(Font.HELVETICA,11,Font.NORMAL);
+                document.add(new Paragraph("AQUASENSE | Monthly Water Usage",title));
+                document.add(new Paragraph("User: "+username+" | State: "+state+" | Period: "+x.month,normal));
+                document.add(new Paragraph("Coverage: "+x.period.description(x.month),normal));
+                PdfPTable table=new PdfPTable(2);
+                table.setWidthPercentage(100); table.setSpacingBefore(15); table.setWidths(new float[]{2,1});
+                addHeaderCell(table,"Description");addHeaderCell(table,"Value");
+                addRow(table,"Recorded/allocated usage",UsageSummary.fmt(x.period.usage,"m3"));
+                addRow(table,"Previous month "+x.month.minusMonths(1)+" ("+x.previousSource+")",UsageSummary.fmt(x.previous,"m3"));
+                addRow(table,x.current?"Projected monthly usage":"Full-month usage",UsageSummary.fmt(x.fullUsage,"m3"));
+                addRow(table,"Comparable change",UsageSummary.fmt(x.change,"%"));
+                addRow(table,"Tiered charge on covered usage",UsageSummary.money(x.tiered));
+                addRow(table,"Estimated monthly bill (incl. minimum)",UsageSummary.money(x.fullBill));
                 document.add(table);
-
-                // Chart section
-                Paragraph chartTitle = new Paragraph(
-                    "2. Water Usage Comparison",
-                    sectionFont
-                );
-
-                chartTitle.setSpacingBefore(20);
-                chartTitle.setSpacingAfter(10);
-
-                document.add(chartTitle);
-
-                Map<String, Double> usageData =
-                    new LinkedHashMap<>();
-
-                usageData.put(
-                    previousMonth, previousUsage
-                );
-
-                usageData.put(
-                    month, currentUsage
-                );
-
-                JFreeChart chart =
-                    ChartGenerator.createBarChart(usageData);
-
-                // Convert chart into image
-                ByteArrayOutputStream imageOutput =
-                    new ByteArrayOutputStream();
-
-                ImageIO.write(
-                    chart.createBufferedImage(800, 400),
-                    "png",
-                    imageOutput
-                );
-
-                Image chartImage = Image.getInstance(
-                    imageOutput.toByteArray()
-                );
-
-                chartImage.scaleToFit(500, 260);
-
-                chartImage.setAlignment(
-                    Element.ALIGN_CENTER
-                );
-
-                document.add(chartImage);
-
-                // Observation section
-                Paragraph observationTitle =
-                    new Paragraph(
-                        "3. Usage Observation", sectionFont
-                    );
-
-                observationTitle.setSpacingBefore(15);
-                observationTitle.setSpacingAfter(8);
-
-                document.add(observationTitle);
-
-                String observation;
-
-                String verb = monthNotFinished ? "is heading higher than" : "has increased compared with";
-                String verbDown = monthNotFinished ? "is heading lower than" : "has decreased compared with";
-
-                if (comparedUsage > previousUsage) {
-
-                    observation =
-                        "Water usage " + verb + " the previous month." +
-                        (monthNotFinished ? " (Based on the projected month-end usage.)" : "");
-
-                } else if (comparedUsage < previousUsage) {
-
-                    observation =
-                        "Water usage " + verbDown + " the previous month." +
-                        (monthNotFinished ? " (Based on the projected month-end usage.)" : "");
-
-                } else {
-
-                    observation =
-                        "Water usage remains unchanged " +
-                        "compared with the previous month.";
+                document.add(new Paragraph(x.projectionExplanation().replace("³","3").replace("×","x"),normal));
+                document.add(new Paragraph(x.billNote(),normal));
+                document.add(new Paragraph("Estimated amounts only. Not an official utility invoice. Missing data is N/A; allocation across calendar months assumes average daily consumption.",normal));
+                if(Double.isFinite(x.previous)&&Double.isFinite(x.fullUsage)){
+                    Map<String,Double> values=new LinkedHashMap<>();
+                    values.put(x.month.minusMonths(1).toString(),x.previous);
+                    values.put(x.month+(x.current?" projected":""),x.fullUsage);
+                    ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                    ImageIO.write(ChartGenerator.createBarChart(values).createBufferedImage(800,400),"png",bytes);
+                    Image image=Image.getInstance(bytes.toByteArray());image.scaleToFit(500,260);document.add(image);
                 }
-
-                document.add(new Paragraph(
-                    observation, normalFont
-                ));
-
-                // Footer
-                Paragraph footer = new Paragraph(
-                    "Generated by AquaSense System",
-                    normalFont
-                );
-
-                footer.setSpacingBefore(20);
-
-                footer.setAlignment(
-                    Element.ALIGN_CENTER
-                );
-
-                document.add(footer);
-
-            } finally {
-
-                document.close();
-            }
+            }finally{document.close();}
         }
     }
 

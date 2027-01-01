@@ -105,6 +105,19 @@ public class TariffManagementController {
             refreshTariffs();
         });
 
+        view.getBtnPublished().addActionListener(e -> showPublished());
+        view.getBtnPublish().addActionListener(e -> {
+            String state=(String)view.getCmbState().getSelectedItem();
+            if(state==null || state.equals("Select State")) {showWarning("Select the state whose draft you want to publish.");return;}
+            String month=javax.swing.JOptionPane.showInputDialog(view,"Effective month (YYYY-MM):",java.time.YearMonth.now().plusMonths(1).toString());
+            if(month==null) return;
+            String min=javax.swing.JOptionPane.showInputDialog(view,"Minimum monthly charge (RM):");
+            if(min==null) return;
+            try {
+                new com.aquasense.dao.TariffDAO().publish(state.trim(),java.time.YearMonth.parse(month.trim()),Double.parseDouble(min.trim()));
+                javax.swing.JOptionPane.showMessageDialog(view,"Tariff published. Existing historical schedules are unchanged.");
+            } catch(Exception ex) { javax.swing.JOptionPane.showMessageDialog(view,"Cannot publish: "+ex.getMessage()); }
+        });
         view.getBtnAdd().addActionListener(e -> {
             addTariff();
         });
@@ -148,6 +161,23 @@ public class TariffManagementController {
                 }
             }
         );
+    }
+
+    /** Read-only preview of the exact schedule used for a household in this month. */
+    private void showPublished() {
+        String state=(String)view.getCmbState().getSelectedItem();
+        if(state==null || state.equals("Select State")) {showWarning("Select a state first.");return;}
+        String selected=JOptionPane.showInputDialog(view,"Which tariff month? (YYYY-MM)",java.time.YearMonth.now().toString());
+        if(selected==null)return;
+        try {
+            java.time.YearMonth month=java.time.YearMonth.parse(selected.trim());
+            com.aquasense.model.TariffSchedule x=tariffDAO.getSchedule(state,month);
+            if(x==null) {showWarning("No published tariff for "+state+" in "+month+".");return;}
+            StringBuilder text=new StringBuilder(state+" — "+month+"\nEffective: "+x.effectiveMonth+"\nMinimum: RM "+String.format("%.2f",x.minimum)+"\n\n");
+            for(TariffRate rate:x.rates) text.append(String.format("%.2f to %s m³: RM %.2f per m³%n",rate.getMinUsage(),rate.getMaxUsage()==null?"unlimited":rate.getMaxUsage().toString(),rate.getRatePerM3()));
+            JOptionPane.showMessageDialog(view,text.toString(),"Published tariff (read only)",JOptionPane.INFORMATION_MESSAGE);
+        } catch(java.time.format.DateTimeParseException ex) { showWarning("Enter a valid month, e.g. 2027-01."); }
+        catch(SQLException ex) { showDatabaseError("load published tariff",ex); }
     }
 
     // Search tariff by ID or state
@@ -297,6 +327,7 @@ public class TariffManagementController {
                 return null;
             }
 
+            if (min>99999999.99 || (Double.isFinite(max)&&max>99999999.99) || rate>9999.99 || java.math.BigDecimal.valueOf(min).stripTrailingZeros().scale()>2 || (Double.isFinite(max)&&java.math.BigDecimal.valueOf(max).stripTrailingZeros().scale()>2) || java.math.BigDecimal.valueOf(rate).stripTrailingZeros().scale()>2) {showWarning("Use at most two decimal places and stay within database limits.");return null;}
             if (min < 0) {
 
                 showWarning(

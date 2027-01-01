@@ -27,7 +27,7 @@ public class AlertHistoryView extends JFrame {
     private static final Color TEXT_GREY = Theme.TEXT_MUTED;
 
     private final DefaultTableModel tableModel = new DefaultTableModel(
-            new String[] {"Alert Date", "For Month", "Reading Entered (date)", "Projected (m³)",
+            new String[] {"Alert Date", "For Month", "Coverage ends", "Projected (m³)",
                           "Last Month (m³)", "Increase", "Message"}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
@@ -79,8 +79,8 @@ public class AlertHistoryView extends JFrame {
             + "much higher than last month.<br>"
             + "<b>Why does it happen?</b> From your meter readings, AquaSense projects your usage "
             + "to the end of the month. If the projection is more than <b>30% above last month</b> "
-            + "(last month &times; 1.3), an alert is saved here (once a day).<br>"
-            + "<b>Which reading caused it?</b> See the column <i>Reading Entered</i>. "
+            + "(last month &times; 1.3), an alert is saved for each distinct high-usage calculation.<br>"
+            + "<b>What data was used?</b> See the column <i>Coverage ends</i>. "
             + "Click a row to see the full explanation below.<br>"
             + "<b>What should I do?</b> Check for dripping taps, a running toilet or a leaking pipe, "
             + "and use less water for the rest of the month.</body></html>");
@@ -151,13 +151,15 @@ public class AlertHistoryView extends JFrame {
                reading = tableModel.getValueAt(row, 2), projected = tableModel.getValueAt(row, 3),
                last = tableModel.getValueAt(row, 4), increase = tableModel.getValueAt(row, 5);
         double lastM3 = parse(last);
+        String status=String.valueOf(tableModel.getValueAt(row,6));
+        status=status.startsWith("[")&&status.contains("]")?status.substring(0,status.indexOf("]")+1):"[LEGACY]";
         detailLabel.setText(String.format("<html><body style='width:760px'>"
-            + "<b>Alert on %s for %s</b><br>"
-            + "1. You entered a meter reading on <b>%s</b>.<br>"
+            + "<b>Alert on %s for %s — %s</b><br>"
+            + "1. Usage coverage ends on <b>%s</b>.<br>"
             + "2. From your readings, AquaSense projected <b>%s m&sup3;</b> by the end of %s.<br>"
             + "3. Last month you used <b>%s m&sup3;</b>, so the alert limit is %s &times; 1.3 = <b>%.1f m&sup3;</b>.<br>"
             + "4. %s m&sup3; is above the limit (%s more than last month), so this alert was saved.</body></html>",
-            date, month, reading, projected, month, last, last, lastM3 * 1.3, projected, increase));
+            date, month, status, reading, projected, month, last, last, lastM3 * 1.3, projected, increase));
     }
 
     private static double parse(Object value) {
@@ -182,8 +184,8 @@ public class AlertHistoryView extends JFrame {
             date,
             month,
             readingEntered,
-            String.format("%.1f", projectedM3),
-            String.format("%.1f", lastMonthM3),
+            String.format(java.util.Locale.US,"%.2f", projectedM3),
+            String.format(java.util.Locale.US,"%.2f", lastMonthM3),
             String.format("+%.0f%%", percentIncrease),
             message
         });

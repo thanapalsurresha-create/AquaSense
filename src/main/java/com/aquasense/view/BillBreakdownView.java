@@ -36,7 +36,7 @@ public class BillBreakdownView extends JDialog {
 
     public BillBreakdownView(JFrame owner) {
         super(owner, "How is my bill calculated?", true);
-        setSize(680, 600);
+        setSize(780, 650);
         setLocationRelativeTo(owner);
 
         JPanel root = new JPanel(new BorderLayout(0, 10));
@@ -67,7 +67,7 @@ public class BillBreakdownView extends JDialog {
         JPanel center = new JPanel(new BorderLayout(0, 10));
         center.setOpaque(false);
         center.add(tablePanel, BorderLayout.NORTH);
-        center.add(stepsLabel, BorderLayout.CENTER);
+        center.add(new JScrollPane(stepsLabel), BorderLayout.CENTER);
         root.add(center, BorderLayout.CENTER);
 
         closeButton.setBackground(PRIMARY);

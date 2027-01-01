@@ -28,15 +28,13 @@ public final class BillCalculator {
      * 25 m3 = 20 x 0.94 + 5 x 1.69 = RM27.25
      */
     public static double calculateBill(double usageM3, List<TariffRate> rates) {
-        if (usageM3 <= 0 || rates == null) {
-            return 0;
-        }
+        if (!Double.isFinite(usageM3) || usageM3 < 0 || !isCompleteTariff(rates)) return Double.NaN;
         double bill = 0;
         for (TariffRate rate : rates) {
             double blockStart = rate.getMinUsage();
             double blockEnd = Math.min(usageM3, rate.getUpperLimit());
             if (blockEnd > blockStart) {
-                bill += (blockEnd - blockStart) * rate.getRatePerM3();
+                bill += round2((blockEnd - blockStart) * rate.getRatePerM3());
             }
         }
         return round2(bill);
@@ -48,7 +46,7 @@ public final class BillCalculator {
      */
     public static java.util.List<Object[]> breakdown(double usageM3, List<TariffRate> rates) {
         java.util.List<Object[]> rows = new java.util.ArrayList<>();
-        if (rates == null) {
+        if (!Double.isFinite(usageM3) || usageM3 < 0 || !isCompleteTariff(rates)) {
             return rows;
         }
         for (TariffRate rate : rates) {
@@ -64,14 +62,6 @@ public final class BillCalculator {
         return rows;
     }
 
-    /**
-     * Minimum monthly charge for a state. Only Melaka's is known (SAMB, RM9.40);
-     * other states have no minimum until the admin's tariff data includes one.
-     */
-    public static double minimumChargeFor(String state) {
-        return "Melaka".equalsIgnoreCase(state == null ? "" : state.trim()) ? MELAKA_MINIMUM_CHARGE : 0;
-    }
-
     /** A monthly bill is never lower than the minimum charge. */
     public static double applyMinimumCharge(double bill, double minimumCharge) {
         return Math.max(bill, minimumCharge);
@@ -82,9 +72,7 @@ public final class BillCalculator {
      * Example: 4 m3 used in 3 days, 31-day month -> 4 / 3 x 31 = 41.3 m3
      */
     public static double projectMonthEnd(double usageSoFar, long daysCounted, int daysInMonth) {
-        if (usageSoFar <= 0 || daysCounted <= 0) {
-            return 0;
-        }
+        if (!Double.isFinite(usageSoFar) || usageSoFar < 0 || daysCounted <= 0 || daysInMonth <= 0 || daysCounted > daysInMonth) return Double.NaN;
         double dailyAverage = usageSoFar / daysCounted;
         return round2(dailyAverage * daysInMonth);
     }
@@ -96,13 +84,25 @@ public final class BillCalculator {
 
     /** Percentage change from "before" to "after", e.g. 23 -> 41.3 = +79.6%. */
     public static double percentChange(double after, double before) {
-        if (before <= 0) {
-            return 0;
-        }
+        if (!Double.isFinite(before) || !Double.isFinite(after) || before <= 0) return Double.NaN;
         return (after - before) / before * 100;
     }
 
+    public static boolean isCompleteTariff(List<TariffRate> rates) {
+        if (rates == null || rates.isEmpty()) return false;
+        double next = 0;
+        for (int i=0; i<rates.size(); i++) {
+            TariffRate r = rates.get(i);
+            if (!Double.isFinite(r.getMinUsage()) || r.getMinUsage() != next
+                || !Double.isFinite(r.getRatePerM3()) || r.getRatePerM3() < 0) return false;
+            if (r.getMaxUsage() == null) return i == rates.size()-1;
+            if (!Double.isFinite(r.getMaxUsage()) || r.getMaxUsage() <= next) return false;
+            next = r.getMaxUsage();
+        }
+        return false;
+    }
+
     private static double round2(double value) {
-        return Math.round(value * 100.0) / 100.0;
+        return java.math.BigDecimal.valueOf(value).setScale(2,java.math.RoundingMode.HALF_UP).doubleValue();
     }
 }

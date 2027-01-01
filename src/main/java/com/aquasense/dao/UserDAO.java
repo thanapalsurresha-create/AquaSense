@@ -18,25 +18,26 @@ public class UserDAO {
     public User login(String email, String password)
             throws SQLException {
 
-        String sql = "SELECT * FROM users "
-                + "WHERE email = ? AND password = ? "
-                + "AND is_deleted = 0";
-
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-
-            ps.setString(1, email);
-            ps.setString(2, password);
-
-            try (ResultSet rs = ps.executeQuery()) {
-
-                if (rs.next()) {
-                    return mapUser(rs);
-                }
+        String sql = "SELECT * FROM users WHERE email=? AND is_deleted=0";
+        try(Connection conn=DBConnection.getConnection(); PreparedStatement ps=conn.prepareStatement(sql)){
+            ps.setString(1,email);
+            User user;
+            try(ResultSet rs=ps.executeQuery()){
+                if(!rs.next())return null;
+                user=mapUser(rs);
             }
+            String stored=user.getPassword();
+            if(!com.aquasense.util.PasswordHash.matches(password,stored))return null;
+            if(!com.aquasense.util.PasswordHash.isHashed(stored)){
+                String hash=com.aquasense.util.PasswordHash.hash(password);
+                try(PreparedStatement upgrade=conn.prepareStatement("UPDATE users SET password=? WHERE user_id=? AND BINARY password=? AND is_deleted=0")){
+                    upgrade.setString(1,hash);upgrade.setInt(2,user.getUserId());upgrade.setString(3,stored);
+                    if(upgrade.executeUpdate()!=1)return null;
+                }
+                user.setPassword(hash);
+            }
+            return user;
         }
-
-        return null;
     }
 
     // REGISTER
@@ -45,8 +46,8 @@ public class UserDAO {
 
         String sql = "INSERT INTO users "
                 + "(full_name, email, password, role, "
-                + "household_size, state, baseline_usage, is_deleted) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, 0)";
+                + "household_size, state, baseline_usage, baseline_month, is_deleted) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(
@@ -54,11 +55,12 @@ public class UserDAO {
 
             ps.setString(1, user.getFullName());
             ps.setString(2, user.getEmail());
-            ps.setString(3, user.getPassword());
+            ps.setString(3, com.aquasense.util.PasswordHash.hash(user.getPassword()));
             ps.setString(4, user.getRole());
             ps.setInt(5, user.getHouseholdSize());
             ps.setString(6, user.getState());
             ps.setDouble(7, user.getBaselineUsage());
+            ps.setDate(8, user.getBaselineMonth()==null?null:java.sql.Date.valueOf(user.getBaselineMonth().atDay(1)));
 
             int result = ps.executeUpdate();
 
@@ -82,8 +84,8 @@ public class UserDAO {
         String sql = "UPDATE users SET "
                 + "full_name = ?, email = ?, "
                 + "household_size = ?, state = ?, "
-                + "baseline_usage = ? "
-                + "WHERE user_id = ? AND is_deleted = 0";
+                + "baseline_usage = ?, baseline_month = ? "
+                + "WHERE user_id = ? AND is_deleted = 0 AND (state <=> ? OR NOT EXISTS (SELECT 1 FROM meter_readings WHERE meter_readings.user_id=users.user_id))";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -93,7 +95,9 @@ public class UserDAO {
             ps.setInt(3, user.getHouseholdSize());
             ps.setString(4, user.getState());
             ps.setDouble(5, user.getBaselineUsage());
-            ps.setInt(6, user.getUserId());
+            ps.setDate(6, user.getBaselineMonth()==null?null:java.sql.Date.valueOf(user.getBaselineMonth().atDay(1)));
+            ps.setInt(7, user.getUserId());
+            ps.setString(8,user.getState());
 
             return ps.executeUpdate() > 0;
         }
@@ -188,13 +192,14 @@ public class UserDAO {
     public boolean setActive(int userId, boolean active)
             throws SQLException {
 
-        String sql = "UPDATE users SET is_deleted = ? WHERE user_id = ?";
+        String sql = "UPDATE users SET is_deleted = ? WHERE user_id = ? AND (role <> 'ADMIN' OR ? = 1)";
 
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setInt(1, active ? 0 : 1);
             ps.setInt(2, userId);
+            ps.setInt(3,active?1:0);
 
             return ps.executeUpdate() > 0;
         }
@@ -204,7 +209,7 @@ public class UserDAO {
     private User mapUser(ResultSet rs)
             throws SQLException {
 
-        return new User(
+        User user = new User(
                 rs.getInt("user_id"),
                 rs.getString("full_name"),
                 rs.getString("email"),
@@ -214,6 +219,9 @@ public class UserDAO {
                 rs.getString("state"),
                 rs.getDouble("baseline_usage")
         );
+        java.sql.Date month=rs.getDate("baseline_month");
+        if(month!=null) user.setBaselineMonth(java.time.YearMonth.from(month.toLocalDate()));
+        return user;
     }
 
     // TEST USER DAO
