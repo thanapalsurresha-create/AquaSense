@@ -31,7 +31,11 @@ public class PDFReportGenerator {
             String previousMonth,
             double currentUsage,
             double previousUsage,
-            double estimatedBill) throws Exception {
+            double estimatedBill,
+            double projectedUsage) throws Exception {
+        // projectedUsage: month-end projection for the current month, or -1 for a finished month
+        boolean monthNotFinished = projectedUsage >= 0;
+        double comparedUsage = monthNotFinished ? projectedUsage : currentUsage;
 
         Document document = new Document(
             PageSize.A4, 40, 40, 40, 40
@@ -115,7 +119,7 @@ public class PDFReportGenerator {
                 if (previousUsage > 0) {
 
                     double percentage =
-                        ((currentUsage - previousUsage)
+                        ((comparedUsage - previousUsage)
                         / previousUsage) * 100;
 
                     difference = String.format(
@@ -142,21 +146,31 @@ public class PDFReportGenerator {
 
                 addRow(
                     table,
-                    "Current Month Usage",
+                    monthNotFinished ? "Current Month Usage (so far)" : "Current Month Usage",
                     String.format(
                         Locale.US, "%.2f m3", currentUsage
                     )
                 );
 
+                if (monthNotFinished) {
+                    addRow(
+                        table,
+                        "Projected Month-End Usage",
+                        String.format(
+                            Locale.US, "%.2f m3", projectedUsage
+                        )
+                    );
+                }
+
                 addRow(
                     table,
-                    "Usage Difference",
+                    monthNotFinished ? "Projected vs Last Month" : "Usage Difference",
                     difference
                 );
 
                 addRow(
                     table,
-                    "Estimated Bill",
+                    monthNotFinished ? "Estimated Bill (projected)" : "Estimated Bill",
                     String.format(
                         Locale.US, "RM %.2f", estimatedBill
                     )
@@ -224,17 +238,20 @@ public class PDFReportGenerator {
 
                 String observation;
 
-                if (currentUsage > previousUsage) {
+                String verb = monthNotFinished ? "is heading higher than" : "has increased compared with";
+                String verbDown = monthNotFinished ? "is heading lower than" : "has decreased compared with";
+
+                if (comparedUsage > previousUsage) {
 
                     observation =
-                        "Water usage has increased compared " +
-                        "with the previous month.";
+                        "Water usage " + verb + " the previous month." +
+                        (monthNotFinished ? " (Based on the projected month-end usage.)" : "");
 
-                } else if (currentUsage < previousUsage) {
+                } else if (comparedUsage < previousUsage) {
 
                     observation =
-                        "Water usage has decreased compared " +
-                        "with the previous month.";
+                        "Water usage " + verbDown + " the previous month." +
+                        (monthNotFinished ? " (Based on the projected month-end usage.)" : "");
 
                 } else {
 

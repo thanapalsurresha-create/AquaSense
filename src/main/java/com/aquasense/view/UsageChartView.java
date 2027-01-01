@@ -106,7 +106,7 @@ public class UsageChartView extends JFrame {
         ));
 
         statsPanel.add(createStatsCard(
-            "Difference So Far (month not finished)",
+            "Projected vs Last Month",
             lblUsageDifference
         ));
 
@@ -278,7 +278,8 @@ public class UsageChartView extends JFrame {
     // Update usage statistics
     public void updateStatistics(
             double currentUsage,
-            double previousUsage) {
+            double previousUsage,
+            double projectedUsage) {
 
         lblCurrentUsage.setText(
             String.format("%.2f m3", currentUsage)
@@ -288,7 +289,7 @@ public class UsageChartView extends JFrame {
             String.format("%.2f m3", previousUsage)
         );
 
-        if (previousUsage == 0) {
+        if (previousUsage == 0 || projectedUsage == 0) {
 
             lblUsageDifference.setText("N/A");
             lblUsageDifference.setForeground(Color.GRAY);
@@ -296,8 +297,10 @@ public class UsageChartView extends JFrame {
             return;
         }
 
+        // compare the projected month-end usage (not the usage so far,
+        // because the month is not finished yet)
         double difference =
-            ((currentUsage - previousUsage)
+            ((projectedUsage - previousUsage)
                 / previousUsage) * 100;
 
         lblUsageDifference.setText(

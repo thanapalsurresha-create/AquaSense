@@ -34,6 +34,11 @@ public class ChartController {
 
     private String currentChartType = "Line";
 
+    // kept so the summary cards can use the same numbers as the Dashboard
+    private List<MeterReading> readings = new java.util.ArrayList<>();
+    private Map<YearMonth, Double> usageByMonth = new LinkedHashMap<>();
+    private double baseline = 0;
+
     public ChartController(UsageChartView view, int userId) {
 
         this.view = view;
@@ -56,11 +61,14 @@ public class ChartController {
         monthlyUsage = new LinkedHashMap<>();
 
         try {
-            List<MeterReading> readings =
-                readingDAO.getAllReadings(userId);
+            readings = readingDAO.getAllReadings(userId);
 
             Map<YearMonth, Double> usage =
                 UsageAnalyzer.monthlyUsage(readings);
+            usageByMonth = usage;
+
+            com.aquasense.model.User user = new com.aquasense.dao.UserDAO().findById(userId);
+            baseline = (user != null) ? user.getBaselineUsage() : 0;
 
             for (Map.Entry<YearMonth, Double> entry
                     : usage.entrySet()) {
@@ -198,21 +206,25 @@ public class ChartController {
         view.displayChart(chart);
     }
 
-    // Update summary cards: latest month vs the month before it
+    // Update summary cards: this month so far, last month, and the projection vs last month.
+    // Same rule as the Dashboard, so both screens always agree.
     private void updateStatistics() {
 
-        Double[] values =
-            monthlyUsage.values().toArray(new Double[0]);
+        YearMonth thisMonth = YearMonth.now();
 
-        double currentUsage =
-            values.length >= 1 ? values[values.length - 1] : 0.0;
+        UsageAnalyzer.MonthSoFar soFar =
+            UsageAnalyzer.usageSoFar(readings, thisMonth);
 
         double previousUsage =
-            values.length >= 2 ? values[values.length - 2] : 0.0;
+            usageByMonth.getOrDefault(thisMonth.minusMonths(1), baseline);
+
+        double projected = com.aquasense.util.BillCalculator.projectMonthEnd(
+            soFar.usage, soFar.daysCounted, thisMonth.lengthOfMonth());
 
         view.updateStatistics(
-            currentUsage,
-            previousUsage
+            soFar.usage,
+            previousUsage,
+            projected
         );
     }
 }

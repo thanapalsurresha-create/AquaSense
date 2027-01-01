@@ -41,6 +41,10 @@ public class ReportController {
     // Tariff blocks for the user's state
     private List<TariffRate> rates = new ArrayList<>();
 
+    // Raw readings and last month's usage from registration (same as the Dashboard)
+    private List<MeterReading> readings = new ArrayList<>();
+    private double baseline = 0;
+
     public ReportController(ReportView view, int userId) {
 
         this.view = view;
@@ -76,14 +80,18 @@ public class ReportController {
                 if (user.getState() != null) {
                     state = user.getState();
                 }
+                baseline = user.getBaselineUsage();
             }
 
-            List<MeterReading> readings =
-                new ReadingDAO().getAllReadings(userId);
+            readings = new ReadingDAO().getAllReadings(userId);
 
             monthlyUsage = UsageAnalyzer.monthlyUsage(readings);
 
             rates = new TariffDAO().getRatesByState(state);
+            if (rates.isEmpty()) {
+                // no tariff for this state yet: use Melaka, like the Dashboard
+                rates = new TariffDAO().getRatesByState("Melaka");
+            }
 
         } catch (SQLException e) {
 
@@ -160,6 +168,9 @@ public class ReportController {
     // Get current month usage (0 if there are no readings for that month)
     private double getCurrentUsage() {
 
+        if (isCurrentMonth()) {
+            return UsageAnalyzer.usageSoFar(readings, getSelectedYearMonth()).usage;
+        }
         return monthlyUsage.getOrDefault(
             getSelectedYearMonth(), 0.0
         );
@@ -169,8 +180,27 @@ public class ReportController {
     private double getPreviousUsage() {
 
         return monthlyUsage.getOrDefault(
-            getSelectedYearMonth().minusMonths(1), 0.0
+            getSelectedYearMonth().minusMonths(1),
+            isCurrentMonth() ? baseline : 0.0
         );
+    }
+
+    // True when the selected month is the month we are in now (not finished yet)
+    private boolean isCurrentMonth() {
+        return getSelectedYearMonth().equals(YearMonth.now());
+    }
+
+    // Projected month-end usage for the current month (same rule as the Dashboard)
+    private double getProjectedUsage() {
+        YearMonth month = getSelectedYearMonth();
+        UsageAnalyzer.MonthSoFar soFar = UsageAnalyzer.usageSoFar(readings, month);
+        return BillCalculator.projectMonthEnd(
+            soFar.usage, soFar.daysCounted, month.lengthOfMonth());
+    }
+
+    // Usage used for the comparison: projection for this month, real usage for past months
+    private double getComparedUsage() {
+        return isCurrentMonth() ? getProjectedUsage() : getCurrentUsage();
     }
 
     // Get previous month name
@@ -191,9 +221,14 @@ public class ReportController {
     // Get estimated bill (tiered rates for the user's state)
     private double getEstimatedBill() {
 
-        return BillCalculator.calculateBill(
-            getCurrentUsage(), rates
-        );
+        // this month: bill for the projected month-end usage; past months: the real bill
+        double usage = getComparedUsage();
+        double bill = BillCalculator.calculateBill(usage, rates);
+        if (usage > 0) {
+            // a monthly bill is never lower than the minimum charge
+            bill = BillCalculator.applyMinimumCharge(bill, BillCalculator.MELAKA_MINIMUM_CHARGE);
+        }
+        return bill;
     }
 
     // Display report summary
@@ -210,7 +245,7 @@ public class ReportController {
         if (previousUsage > 0) {
 
             double percentage =
-                ((currentUsage - previousUsage)
+                ((getComparedUsage() - previousUsage)
                     / previousUsage) * 100;
 
             difference = String.format(
@@ -265,14 +300,23 @@ public class ReportController {
                 : ""
         ));
 
-        summary.append("Usage Difference  : ")
+        if (isCurrentMonth()) {
+            summary.append(String.format(
+                Locale.US,
+                "Projected Usage   : %.2f m3  (by end of month)\n",
+                getProjectedUsage()
+            ));
+        }
+
+        summary.append(isCurrentMonth() ? "Projected vs Last: " : "Usage Difference  : ")
                .append(difference)
                .append("\n");
 
         summary.append(String.format(
             Locale.US,
-            "Estimated Bill    : RM %.2f\n\n",
-            estimatedBill
+            "Estimated Bill    : RM %.2f%s\n\n",
+            estimatedBill,
+            isCurrentMonth() ? "  (projected month-end bill)" : ""
         ));
 
         summary.append(
@@ -360,7 +404,8 @@ public class ReportController {
                 getPreviousMonth(),
                 getCurrentUsage(),
                 getPreviousUsage(),
-                getEstimatedBill()
+                getEstimatedBill(),
+                isCurrentMonth() ? getProjectedUsage() : -1
             );
 
             JOptionPane.showMessageDialog(
