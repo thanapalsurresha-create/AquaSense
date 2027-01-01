@@ -11,6 +11,9 @@ import com.aquasense.model.MeterReading;
 import com.aquasense.model.TariffRate;
 import com.aquasense.model.User;
 import com.aquasense.util.BillCalculator;
+import com.aquasense.util.DesktopNotifier;
+import com.aquasense.util.SmartInsights;
+import com.aquasense.util.TargetStore;
 import com.aquasense.util.UsageAnalyzer;
 import com.aquasense.view.AlertHistoryView;
 import com.aquasense.view.BillBreakdownView;
@@ -65,6 +68,10 @@ public class DashboardController {
     private double lastProjected;
     private double lastMonthUsageShown;
 
+    // used by the smart insights
+    private int householdSize = 1;
+    private List<MeterReading> readingsCache = new ArrayList<>();
+
     // month chosen in the "Show month" dropdown (default: this month)
     private YearMonth selectedMonth = YearMonth.now();
 
@@ -96,6 +103,7 @@ public class DashboardController {
             }
             String state = (user != null && user.getState() != null) ? user.getState() : DEFAULT_STATE;
             double baseline = (user != null) ? user.getBaselineUsage() : 0;
+            householdSize = (user != null && user.getHouseholdSize() > 0) ? user.getHouseholdSize() : 1;
 
             List<MeterReading> readings = readingDAO.getAllReadings(userId);
             List<TariffRate> rates = tariffDAO.getRatesByState(state);
@@ -106,6 +114,7 @@ public class DashboardController {
                 billNote = DEFAULT_STATE + " rates (default)";
             }
 
+            readingsCache = readings;
             Map<YearMonth, Double> monthly = UsageAnalyzer.monthlyUsage(readings);
             fillMonthDropdown(monthly);
             view.setWelcomeName(userName);
@@ -169,7 +178,12 @@ public class DashboardController {
             }
 
             // 5. high-usage alert (only when there is data for this month)
-            if (hasReadingThisMonth && BillCalculator.isHighUsage(projectedUsage, lastMonthUsage)) {
+            boolean highUsage = hasReadingThisMonth && BillCalculator.isHighUsage(projectedUsage, lastMonthUsage);
+            showSmartInsights(readings, soFar.usage, (int) soFar.daysCounted, projectedUsage, highUsage);
+            if (highUsage) {
+                DesktopNotifier.notify("alert-" + LocalDate.now(), "AquaSense: high water usage",
+                        String.format("Projected %.1f m³ this month vs %.1f m³ last month. Check for leaks.",
+                                projectedUsage, lastMonthUsage), true);
                 view.showAlert(String.format("High usage alert: projected %.1f m³ this month is much higher "
                         + "than last month (%.1f m³).<br>Please check for leaks or wastage.",
                         projectedUsage, lastMonthUsage));
@@ -266,6 +280,9 @@ public class DashboardController {
             loadDashboard();
         });
 
+        // "Set target" -> monthly water goal
+        view.addSetTargetListener(e -> askForTarget());
+
         // "Show month" dropdown -> reload the cards for that month
         view.addMonthListener(e -> {
             String chosen = view.getSelectedMonth();
@@ -331,6 +348,73 @@ public class DashboardController {
         });
     }
 
+    /**
+     * Smart features: litres per person per day, monthly target, leak check,
+     * reading reminder, tips, and Windows notifications.
+     */
+    private void showSmartInsights(List<MeterReading> readings, double usage, int days,
+                                   double projected, boolean highUsage) {
+        // litres per person per day (like Air Selangor's LCD indicator)
+        double lcd = SmartInsights.litresPerPersonPerDay(usage, householdSize, days);
+        view.setLitresPerPerson(lcd, householdSize, lcd > SmartInsights.MALAYSIA_AVERAGE_LCD);
+
+        // monthly target chosen by the user
+        double target = TargetStore.getTarget(userId);
+        view.setTarget(target, projected);
+        if (target > 0 && projected > target && selectedMonth.equals(YearMonth.now())) {
+            DesktopNotifier.notify("target-" + LocalDate.now(), "AquaSense: target warning",
+                    String.format("You are heading for %.1f m³, above your %.0f m³ target.", projected, target),
+                    true);
+        }
+
+        // leak check: sudden jump in daily use
+        SmartInsights.LeakCheck leak = SmartInsights.leakCheck(readings);
+        if (!leak.enoughData) {
+            view.setLeakCheck("Need 3 readings", "Add more readings to check for leaks", false);
+        } else if (leak.possibleLeak) {
+            view.setLeakCheck("Possible leak!", String.format("%.2f m³/day now vs usual %.2f m³/day",
+                    leak.latestPerDay, leak.usualPerDay), true);
+            DesktopNotifier.notify("leak-" + LocalDate.now(), "AquaSense: possible leak",
+                    "Your daily water use suddenly jumped. Check taps, toilet and pipes.", true);
+        } else {
+            view.setLeakCheck("No leak found", String.format("%.2f m³/day (usual %.2f)",
+                    leak.latestPerDay, leak.usualPerDay), false);
+        }
+
+        // reminder to enter a reading
+        long daysSince = SmartInsights.daysSinceLastReading(readings, LocalDate.now());
+        if (SmartInsights.needsReminder(readings, LocalDate.now())) {
+            String text = daysSince < 0
+                    ? "Reminder: you have no meter readings yet. Click Meter Readings to add your first one."
+                    : "Reminder: your last meter reading was " + daysSince
+                      + " days ago. Add a new one so AquaSense can warn you in time.";
+            view.showReminder(text);
+            DesktopNotifier.notify("reminder-" + LocalDate.now(), "AquaSense reminder", text, false);
+        } else {
+            view.hideReminder();
+        }
+
+        view.setTips(SmartInsights.tips(highUsage, leak.possibleLeak, lcd));
+    }
+
+    /** "Set target" button: asks for a monthly goal in m³ and saves it. */
+    private void askForTarget() {
+        String text = view.askTarget(TargetStore.getTarget(userId));
+        if (text == null) {
+            return;
+        }
+        try {
+            double value = Double.parseDouble(text.trim());
+            if (value < 0 || value > 1000) {
+                throw new NumberFormatException();
+            }
+            TargetStore.setTarget(userId, value);
+            loadDashboard();
+        } catch (NumberFormatException e) {
+            view.showError("Target must be a number from 0 to 1000 (example: 25).");
+        }
+    }
+
     /** Month names in the dropdown: this month first, then every month that has usage. */
     private void fillMonthDropdown(Map<YearMonth, Double> monthly) {
         List<String> names = new ArrayList<>();
@@ -374,6 +458,7 @@ public class DashboardController {
             view.setComparisonUnavailable(previous);
         }
         view.hideAlert();
+        showSmartInsights(readingsCache, usage, month.lengthOfMonth(), usage, false);
         view.setMonthHint("Finished month: real usage and final bill.");
         // the Bill Calculation window shows this month too
         lastSoFar = new UsageAnalyzer.MonthSoFar(usage, month.lengthOfMonth(), month.atEndOfMonth());

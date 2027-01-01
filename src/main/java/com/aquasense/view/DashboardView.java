@@ -57,6 +57,19 @@ public class DashboardView extends JFrame {
 
     private static final Color SIDEBAR = Theme.SIDEBAR;
 
+    // smart insights
+    private final JPanel reminderPanel = new JPanel(new BorderLayout());
+    private final JLabel reminderLabel = new JLabel();
+    private final JLabel lcdValue = new JLabel("-");
+    private final JLabel lcdNote = new JLabel(" ");
+    private final JLabel targetValue = new JLabel("-");
+    private final JLabel targetNote = new JLabel(" ");
+    private final javax.swing.JProgressBar targetBar = new javax.swing.JProgressBar(0, 100);
+    private final JButton setTargetButton = new JButton("Set target");
+    private final JLabel leakValue = new JLabel("-");
+    private final JLabel leakNote = new JLabel(" ");
+    private final JLabel tipsLabel = new JLabel(" ");
+
     private final javax.swing.JComboBox<String> monthCombo = new javax.swing.JComboBox<>();
     private final JLabel monthHint = new JLabel();
     private boolean fillingMonths = false;
@@ -64,7 +77,7 @@ public class DashboardView extends JFrame {
     public DashboardView() {
         setTitle("AquaSense - Smart Water Usage & Bill Predictor");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1000, 680);
+        setSize(1060, 800);
         setLocationRelativeTo(null);
         setContentPane(buildContent());
     }
@@ -166,10 +179,53 @@ public class DashboardView extends JFrame {
         monthBar.add(monthCombo);
         monthBar.add(monthHint);
 
+        // reading reminder banner (amber, hidden until needed)
+        reminderPanel.setBackground(new Color(51, 38, 8));
+        reminderPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(251, 191, 36)),
+                BorderFactory.createEmptyBorder(8, 14, 8, 14)));
+        reminderLabel.setForeground(new Color(253, 230, 138));
+        reminderLabel.setFont(new Font("SansSerif", Font.BOLD, 13));
+        reminderPanel.add(reminderLabel, BorderLayout.CENTER);
+        reminderPanel.setVisible(false);
+
+        JPanel banners = new JPanel();
+        banners.setLayout(new BoxLayout(banners, BoxLayout.Y_AXIS));
+        banners.setOpaque(false);
+        banners.add(alertPanel);
+        banners.add(Box.createVerticalStrut(6));
+        banners.add(reminderPanel);
+
+        // smart insights: litres per person, monthly target, leak check
+        JPanel insights = new JPanel(new GridLayout(1, 3, 12, 0));
+        insights.setOpaque(false);
+        insights.add(createInsight("Per Person per Day", lcdValue, lcdNote, null));
+        targetBar.setStringPainted(false);
+        targetBar.setForeground(Theme.ACCENT);
+        targetBar.setBackground(Theme.BG);
+        targetBar.setPreferredSize(new Dimension(100, 6));
+        JPanel targetBottom = new JPanel(new BorderLayout(8, 0));
+        targetBottom.setOpaque(false);
+        targetBottom.add(targetBar, BorderLayout.CENTER);
+        setTargetButton.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        setTargetButton.setMargin(new java.awt.Insets(1, 8, 1, 8));
+        targetBottom.add(setTargetButton, BorderLayout.EAST);
+        insights.add(createInsight("Monthly Target", targetValue, targetNote, targetBottom));
+        insights.add(createInsight("Leak Check", leakValue, leakNote, null));
+
+        tipsLabel.setForeground(Theme.TEXT_MUTED);
+        tipsLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
+
+        JPanel cardsAndInsights = new JPanel(new BorderLayout(0, 10));
+        cardsAndInsights.setOpaque(false);
+        cardsAndInsights.add(cards, BorderLayout.NORTH);
+        cardsAndInsights.add(insights, BorderLayout.CENTER);
+        cardsAndInsights.add(tipsLabel, BorderLayout.SOUTH);
+
         JPanel alertAndCards = new JPanel(new BorderLayout(0, 12));
         alertAndCards.setOpaque(false);
-        alertAndCards.add(alertPanel, BorderLayout.NORTH);
-        alertAndCards.add(cards, BorderLayout.CENTER);
+        alertAndCards.add(banners, BorderLayout.NORTH);
+        alertAndCards.add(cardsAndInsights, BorderLayout.CENTER);
 
         JPanel top = new JPanel(new BorderLayout(0, 12));
         top.setOpaque(false);
@@ -243,6 +299,91 @@ public class DashboardView extends JFrame {
 
     public void setWelcomeName(String name) {
         welcomeLabel.setText("Welcome, " + name);
+    }
+
+    /** Small card for the Smart Insights row. */
+    private JPanel createInsight(String title, JLabel value, JLabel note, JPanel bottom) {
+        JPanel card = new JPanel();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBackground(Theme.SURFACE);
+        card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(BORDER),
+                        BorderFactory.createMatteBorder(0, 3, 0, 0, Theme.ACCENT_2)),
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
+        JLabel t = new JLabel(title);
+        t.setForeground(Theme.TEXT_MUTED);
+        t.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        value.setForeground(Theme.TEXT);
+        value.setFont(new Font("SansSerif", Font.BOLD, 18));
+        note.setForeground(Theme.TEXT_MUTED);
+        note.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        for (javax.swing.JComponent c : new javax.swing.JComponent[] {t, value, note}) {
+            c.setAlignmentX(0f);
+            card.add(c);
+        }
+        if (bottom != null) {
+            bottom.setAlignmentX(0f);
+            card.add(Box.createVerticalStrut(4));
+            card.add(bottom);
+        }
+        return card;
+    }
+
+    // ------------------------------------------------ smart insights setters
+    public void showReminder(String text) {
+        reminderLabel.setText(text);
+        reminderPanel.setVisible(true);
+    }
+
+    public void hideReminder() {
+        reminderPanel.setVisible(false);
+    }
+
+    public void setLitresPerPerson(double litres, int people, boolean aboveAverage) {
+        lcdValue.setText(String.format("%.0f L", litres));
+        lcdValue.setForeground(aboveAverage ? Theme.DANGER_TEXT : Theme.SUCCESS);
+        lcdNote.setText(String.format("%d people · Malaysia avg ≈ %.0f L", people,
+                com.aquasense.util.SmartInsights.MALAYSIA_AVERAGE_LCD));
+    }
+
+    public void setTarget(double targetM3, double projectedM3) {
+        if (targetM3 <= 0) {
+            targetValue.setText("Not set");
+            targetValue.setForeground(Theme.TEXT_MUTED);
+            targetNote.setText("Set a monthly goal to get warned early");
+            targetBar.setValue(0);
+            return;
+        }
+        int percent = (int) Math.round(projectedM3 / targetM3 * 100);
+        targetValue.setText(String.format("%.1f / %.0f m³", projectedM3, targetM3));
+        boolean over = projectedM3 > targetM3;
+        targetValue.setForeground(over ? Theme.DANGER_TEXT : Theme.SUCCESS);
+        targetNote.setText(over ? String.format("Projected %d%% of target: over!", percent)
+                                : String.format("Projected %d%% of target: on track", percent));
+        targetBar.setValue(Math.min(percent, 100));
+        targetBar.setForeground(over ? Theme.DANGER : Theme.ACCENT);
+    }
+
+    public void setLeakCheck(String value, String note, boolean warning) {
+        leakValue.setText(value);
+        leakValue.setForeground(warning ? Theme.DANGER_TEXT : Theme.SUCCESS);
+        leakNote.setText(note);
+    }
+
+    public void setTips(java.util.List<String> tips) {
+        StringBuilder sb = new StringBuilder("<html><b style='color:#22d3ee'>Tip:</b> ");
+        sb.append(String.join("  &nbsp;•&nbsp; ", tips.subList(0, Math.min(2, tips.size()))));
+        tipsLabel.setText(sb.append("</html>").toString());
+    }
+
+    public void addSetTargetListener(ActionListener l) { setTargetButton.addActionListener(l); }
+
+    /** Asks the user for a monthly target; returns null if cancelled. */
+    public String askTarget(double current) {
+        return javax.swing.JOptionPane.showInputDialog(this,
+                "Monthly water target in m³ (example: 25).\nType 0 to remove the target.",
+                current > 0 ? String.valueOf(current) : "25");
     }
 
     /** Today's date and current month in the header, e.g. "Today: Tue, 29 Dec 2026". */
