@@ -1,4 +1,4 @@
--- Demo data for the final presentation (5 Jan 2027).
+-- Demo data for the final presentation (Mon 4 Jan 2027).
 -- Run once in phpMyAdmin (SQL tab). It removes the "test" reading and adds
 -- end-of-December and early-January readings for the demo household (user_id 2).
 USE aquasense;

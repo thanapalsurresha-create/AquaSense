@@ -52,3 +52,9 @@ The database connection is in `dao/DBConnection.java`: `localhost:3306`, user `r
 ## Tests
 
 Run `src/test/java` as JUnit tests. There are 14 tests, covering the tier prices, the minimum charge, the projection, the 30% alert, the leak check and the reminder.
+
+## Screenshots
+
+![Dashboard](docs/screenshots/dashboard.png)
+![Usage charts](docs/screenshots/charts.png)
+![Alert History](docs/screenshots/alerts.png)
