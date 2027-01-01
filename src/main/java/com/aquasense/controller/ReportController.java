@@ -44,6 +44,7 @@ public class ReportController {
     // Raw readings and last month's usage from registration (same as the Dashboard)
     private List<MeterReading> readings = new ArrayList<>();
     private double baseline = 0;
+    private String tariffState = "Melaka";   // state whose rates are really used
 
     public ReportController(ReportView view, int userId) {
 
@@ -88,9 +89,11 @@ public class ReportController {
             monthlyUsage = UsageAnalyzer.monthlyUsage(readings);
 
             rates = new TariffDAO().getRatesByState(state);
+            tariffState = state;
             if (rates.isEmpty()) {
                 // no tariff for this state yet: use Melaka, like the Dashboard
                 rates = new TariffDAO().getRatesByState("Melaka");
+                tariffState = "Melaka";
             }
 
         } catch (SQLException e) {
@@ -226,7 +229,7 @@ public class ReportController {
         double bill = BillCalculator.calculateBill(usage, rates);
         if (usage > 0) {
             // a monthly bill is never lower than the minimum charge
-            bill = BillCalculator.applyMinimumCharge(bill, BillCalculator.MELAKA_MINIMUM_CHARGE);
+            bill = BillCalculator.applyMinimumCharge(bill, BillCalculator.minimumChargeFor(tariffState));
         }
         return bill;
     }

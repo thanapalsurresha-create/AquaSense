@@ -64,6 +64,14 @@ public final class BillCalculator {
         return rows;
     }
 
+    /**
+     * Minimum monthly charge for a state. Only Melaka's is known (SAMB, RM9.40);
+     * other states have no minimum until the admin's tariff data includes one.
+     */
+    public static double minimumChargeFor(String state) {
+        return "Melaka".equalsIgnoreCase(state == null ? "" : state.trim()) ? MELAKA_MINIMUM_CHARGE : 0;
+    }
+
     /** A monthly bill is never lower than the minimum charge. */
     public static double applyMinimumCharge(double bill, double minimumCharge) {
         return Math.max(bill, minimumCharge);

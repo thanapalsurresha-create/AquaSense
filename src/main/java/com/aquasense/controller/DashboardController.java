@@ -113,6 +113,8 @@ public class DashboardController {
                 rates = tariffDAO.getRatesByState(DEFAULT_STATE);
                 billNote = DEFAULT_STATE + " rates (default)";
             }
+            // the state whose rates (and minimum charge) are really used
+            lastState = billNote.startsWith(state) ? state : DEFAULT_STATE;
 
             readingsCache = readings;
             Map<YearMonth, Double> monthly = UsageAnalyzer.monthlyUsage(readings);
@@ -144,7 +146,7 @@ public class DashboardController {
             if (projectedUsage > 0) {
                 // a full monthly bill is never lower than the minimum charge
                 projectedBill = BillCalculator.applyMinimumCharge(
-                        projectedBill, BillCalculator.MELAKA_MINIMUM_CHARGE);
+                        projectedBill, BillCalculator.minimumChargeFor(lastState));
             }
             lastRates = rates;
             lastState = billNote.startsWith(state) ? state : DEFAULT_STATE;
@@ -442,7 +444,7 @@ public class DashboardController {
         double previous = monthly.getOrDefault(month.minusMonths(1), baseline);
         double tiered = BillCalculator.calculateBill(usage, rates);
         double finalBill = usage > 0
-                ? BillCalculator.applyMinimumCharge(tiered, BillCalculator.MELAKA_MINIMUM_CHARGE) : 0;
+                ? BillCalculator.applyMinimumCharge(tiered, BillCalculator.minimumChargeFor(lastState)) : 0;
         String name = month.format(SHORT_MONTH);
         view.setCardTitles("Usage (" + name + ")", "Tiered Bill (" + name + ")",
                 "Final Bill (" + name + ")",
@@ -483,9 +485,10 @@ public class DashboardController {
         String upTo = lastSoFar.latestReadingDate == null ? "-" : lastSoFar.latestReadingDate.format(DAY_LABEL);
         double projectedBill = BillCalculator.calculateBill(lastProjected, lastRates);
         double finalBill = lastProjected > 0
-                ? BillCalculator.applyMinimumCharge(projectedBill, BillCalculator.MELAKA_MINIMUM_CHARGE) : 0;
+                ? BillCalculator.applyMinimumCharge(projectedBill, BillCalculator.minimumChargeFor(lastState)) : 0;
         String html = "<html><body style='width:470px'>"
-            + "<b>Step 1 - Water used:</b> latest meter reading minus the reading at the start of the month "
+            + "<b>Step 1 - Water used:</b> new reading minus old reading, shared out by day so this month "
+            + "only counts its own days "
             + String.format("= <b>%.1f m³</b> (readings up to %s).<br><br>", lastSoFar.usage, upTo)
             + "<b>Step 2 - Tiered bill:</b> each block is charged at its own rate (table above), "
             + "then the amounts are added up.<br><br>"
@@ -495,7 +498,7 @@ public class DashboardController {
             + String.format("<b>Step 4 - Estimated full bill:</b> tiered bill of %.1f m³ = RM %.2f. ",
                     lastProjected, projectedBill)
             + String.format("Minimum charge is RM %.2f, so the estimate is <b>RM %.2f</b>.<br><br>",
-                    BillCalculator.MELAKA_MINIMUM_CHARGE, finalBill)
+                    BillCalculator.minimumChargeFor(lastState), finalBill)
             + String.format("<b>Step 5 - Alert check:</b> an alert shows if the projection is more than "
                     + "30%% above last month (%.1f m³ × 1.3 = %.1f m³).",
                     lastMonthUsageShown, lastMonthUsageShown * BillCalculator.ALERT_THRESHOLD)
