@@ -7,10 +7,10 @@ public class TargetStore {
     private static final Preferences PREFS = Preferences.userRoot().node("aquasense/targets");
 
     public static double getTarget(int userId) {
-        return PREFS.getDouble("user_" + userId, 0);
+        return PREFS.getDouble((com.aquasense.dao.DBConnection.isDemoMode()?"demo_user_":"user_") + userId, 0);
     }
 
     public static void setTarget(int userId, double targetM3) {
-        PREFS.putDouble("user_" + userId, targetM3);
+        PREFS.putDouble((com.aquasense.dao.DBConnection.isDemoMode()?"demo_user_":"user_") + userId, targetM3);
     }
 }

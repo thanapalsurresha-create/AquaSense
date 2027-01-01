@@ -33,7 +33,7 @@ public class LoginView extends JFrame {
     private final JButton goRegisterButton = new JButton("Create new household account");
 
     public LoginView() {
-        setTitle("AquaSense - Login");
+        setTitle("AquaSense - Login"+(com.aquasense.dao.DBConnection.isDemoMode()?" [DEMO DATABASE]":""));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(460, 480);
         setLocationRelativeTo(null);

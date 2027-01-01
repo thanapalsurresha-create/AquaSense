@@ -65,6 +65,10 @@ public class ReadingController {
 
         try {
 
+            if (view.getSelectedReadingId() != -1) {
+                view.showError("A record is selected. Use Update to correct it, or Clear to add a new reading.");
+                return;
+            }
             MeterReading reading = validateInput(-1);
 
             if (!readingDAO.addReading(reading)) {
@@ -116,12 +120,12 @@ public class ReadingController {
                         reading.getReadingValue()
                         - previous.getReadingValue();
 
-                usage = String.format("%.2f", waterUsage);
+                usage = (waterUsage<0 || !reading.getReadingDate().isAfter(previous.getReadingDate())) ? "Invalid interval" : String.format("%.2f", waterUsage);
             }
 
             if (keyword.isEmpty()
                     || reading.getReadingDate()
-                    .toString().contains(keyword)) {
+                    .toString().startsWith(keyword)) {
 
                 view.getTableModel().addRow(
                         new Object[]{
@@ -143,18 +147,13 @@ public class ReadingController {
 
         String keyword = view.getSearchText();
 
-        // "20261203" or "3/12/2026" is searched as 2026-12-03
         try {
-            keyword = com.aquasense.util.DateInput.parse(keyword).toString();
-        } catch (DateTimeParseException ignored) {
-            // not a full date: search by part, e.g. "2026-12"
-        }
-
-        if (!keyword.isEmpty() && !keyword.matches("[0-9/-]+")) {
-            view.showError("Search by date only. Example: 2026-12-03, 20261203 or 2026-12");
+            keyword = com.aquasense.util.DateInput.normalizeSearch(keyword, LocalDate.now());
+        } catch (IllegalArgumentException e) {
+            view.showError(e.getMessage());
             return;
         }
-
+        view.clearForm();
         loadReadings(keyword);
 
         if (view.getTableModel().getRowCount() == 0) {
@@ -190,7 +189,11 @@ public class ReadingController {
                 return;
             }
 
-            if (!readingDAO.updateReading(updated)) {
+            if(existing.getReadingDate().equals(updated.getReadingDate()) && existing.getReadingValue()==updated.getReadingValue()
+                && java.util.Objects.equals(existing.getNote(),updated.getNote())) {view.showError("No changes to save."); return;}
+            String reason=javax.swing.JOptionPane.showInputDialog(view,"Reason for correcting this reading (e.g. mistyped meter value):");
+            if(reason==null) return;
+            if (!readingDAO.updateReading(updated,reason)) {
                 view.showError("Failed to update meter reading.");
                 return;
             }
@@ -237,10 +240,15 @@ public class ReadingController {
         }
 
         try {
-            if (!readingDAO.deleteReading(selectedId, userId)) {
+            String reason=javax.swing.JOptionPane.showInputDialog(view,"Reason for removing this incorrect reading:");
+            if(reason==null) return;
+            if (!readingDAO.deleteReading(selectedId, userId,reason)) {
                 view.showError("Failed to delete meter reading.");
                 return;
             }
+        } catch (IllegalArgumentException e) {
+            view.showError(e.getMessage());
+            return;
         } catch (SQLException e) {
             view.showError("Database error: " + e.getMessage());
             return;
@@ -314,6 +322,7 @@ public class ReadingController {
                     + "Example: 2026-12-30 or 20261230, or click Calendar.");
         }
 
+        if (date.getYear()<1000) throw new IllegalArgumentException("Enter a four-digit year from 1000 onward.");
         if (date.isAfter(LocalDate.now())) {
 
             throw new IllegalArgumentException(
@@ -324,7 +333,7 @@ public class ReadingController {
 
         try {
 
-            value = Double.parseDouble(valueText);
+            value = com.aquasense.util.MeterInput.parse(valueText);
 
         } catch (NumberFormatException e) {
 
@@ -338,10 +347,10 @@ public class ReadingController {
                     "Meter reading must be a valid non-negative number.");
         }
 
-        if (value > 99999999.99) {
+        if (value > 99999999.99 || java.math.BigDecimal.valueOf(value).stripTrailingZeros().scale()>2) {
 
             throw new IllegalArgumentException(
-                    "Meter reading exceeds the maximum value.");
+                    "Use at most 2 decimal places and a maximum of 99999999.99.");
         }
 
         if (note.length() > 255) {

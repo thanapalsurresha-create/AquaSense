@@ -234,9 +234,7 @@ public class UserManagementController {
                     return;
                 }
 
-                userDAO.setActive(
-                    userId, newStatus.equals("Active")
-                );
+                if(!userDAO.setActive(userId,newStatus.equals("Active"))) { JOptionPane.showMessageDialog(view,"No user status changed."); refreshUsers(); return; }
 
                 model.setValueAt(newStatus, modelRow, 4);
 

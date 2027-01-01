@@ -37,6 +37,18 @@ The code follows MVC: `model`, `view`, `controller`, plus `dao` for the database
 
 The database connection is in `dao/DBConnection.java`: `localhost:3306`, user `root`, empty password (the XAMPP default).
 
+## Demo mode (for the final presentation)
+In Eclipse, open Run Configurations for `Main.java`, and under Program arguments type `--demo`. The app then uses a separate `aquasense_demo` database with 3 fictional households (Ali, Ramu, Chong) and a demo admin. Your normal `aquasense` database is not touched. The window title shows **[DEMO DATABASE]**.
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | admin.demo@aquasense.test | Demo123! |
+| Ali | ali.demo@aquasense.test | Demo123! |
+| Ramu | ramu.demo@aquasense.test | Demo123! |
+| Chong | chong.demo@aquasense.test | Demo123! |
+
+The demo script and the lecturer's feedback checklist are in `docs/AESHA_GITHUB_INSTRUCTIONS.md`, `docs/DEMO_AND_TEST.md` and `docs/DR_RECORDING_FEEDBACK.md`.
+
 ## Test accounts
 
 | Role | Email | Password |
@@ -51,7 +63,7 @@ The database connection is in `dao/DBConnection.java`: `localhost:3306`, user `r
 
 ## Tests
 
-Run `src/test/java` as JUnit tests. There are 16 tests, covering the tier prices, the minimum charge, the projection, the 30% alert, the leak check, the reminder and the monthly usage split.
+Run `src/test/java` as JUnit tests. There are 36 tests, covering the tier prices, the minimum charge, the projection, the 30% alert, the leak check, the reminder, the monthly usage split, date and meter input checks, and password hashing.
 
 ## Screenshots
 

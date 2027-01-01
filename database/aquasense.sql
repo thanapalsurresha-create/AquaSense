@@ -10,6 +10,7 @@ CREATE TABLE users (
     household_size INT DEFAULT 1,
     state VARCHAR(50),
     baseline_usage DECIMAL(10,2) DEFAULT 0,
+    baseline_month DATE NULL,
     is_deleted TINYINT(1) NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -47,9 +48,9 @@ CREATE TABLE alerts (
     FOREIGN KEY (user_id) REFERENCES users(user_id)
 );
 
-INSERT INTO users (full_name, email, password, role, household_size, state, baseline_usage) VALUES
-('System Admin', 'admin@aquasense.com', 'admin123', 'ADMIN', 1, 'Melaka', 0),
-('Demo Household', 'user@aquasense.com', 'user123', 'HOUSEHOLD', 4, 'Melaka', 23.00);
+INSERT INTO users (full_name, email, password, role, household_size, state, baseline_usage, baseline_month) VALUES
+('System Admin', 'admin@aquasense.com', 'admin123', 'ADMIN', 1, 'Melaka', 0, NULL),
+('Demo Household', 'user@aquasense.com', 'user123', 'HOUSEHOLD', 4, 'Melaka', 23.00, '2026-11-01');
 
 -- Melaka domestic tariff, Syarikat Air Melaka Berhad (SAMB), from 1 Aug 2025
 -- (minimum charge RM9.40 per month is in BillCalculator.MELAKA_MINIMUM_CHARGE)

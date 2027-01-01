@@ -33,6 +33,7 @@ public class ProfileController {
             }
             view.setFormValues(user.getFullName(), user.getEmail(), user.getHouseholdSize(),
                     user.getState(), user.getBaselineUsage());
+            view.setBaselineMonth(user.getBaselineMonth());
         } catch (SQLException ex) {
             view.showError("Could not load your profile.\nPlease make sure MySQL (XAMPP) is running.\n\n"
                     + ex.getMessage());
@@ -51,7 +52,7 @@ public class ProfileController {
             view.showWarning("Full name and email are required.");
             return;
         }
-        if (!email.contains("@") || !email.contains(".")) {
+        if (name.length()>100 || email.length()>100 || !email.matches("^[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+$")) {
             view.showWarning("Please enter a valid email address.");
             return;
         }
@@ -70,7 +71,7 @@ public class ProfileController {
         double baseline;
         try {
             baseline = view.getBaselineText().isEmpty() ? 0 : Double.parseDouble(view.getBaselineText());
-            if (baseline < 0) {
+            if (!Double.isFinite(baseline) || baseline < 0 || baseline > 99999999.99) {
                 throw new NumberFormatException();
             }
         } catch (NumberFormatException ex) {
@@ -85,6 +86,21 @@ public class ProfileController {
                 return;
             }
 
+            if (!java.util.Objects.equals(user.getState(),view.getSelectedState()) && new com.aquasense.dao.ReadingDAO().hasHistory(userId)) {
+                view.showWarning("State cannot change after meter readings exist. Existing records belong to this meter and state."); return;
+            }
+            java.time.YearMonth month=null;
+            String monthText=view.getBaselineMonthText();
+            String usageText=view.getBaselineText().trim();
+            if(!monthText.isEmpty() || !usageText.isEmpty()) {
+                if(monthText.isEmpty() || usageText.isEmpty()){view.showWarning("Enter both the baseline amount and completed month, or leave both blank."); return;}
+                try { month=java.time.YearMonth.parse(monthText); if(!month.isBefore(java.time.YearMonth.now())) throw new IllegalArgumentException(); }
+                catch(Exception ex) {view.showWarning("Enter a completed month in YYYY-MM format.");return;}
+            } else if(user.getBaselineMonth()==null) {
+                // Preserve unknown legacy amounts unless the user explicitly enters a dated baseline.
+                baseline=user.getBaselineUsage();
+            }
+            user.setBaselineMonth(month);
             user.setFullName(name);
             user.setEmail(email);
             user.setHouseholdSize(householdSize);

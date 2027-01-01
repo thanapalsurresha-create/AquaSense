@@ -34,44 +34,9 @@ public class AlertHistoryController {
      * in the same month, on or before the alert date.
      */
     private String readingBehind(Alert alert, List<MeterReading> readings) {
-        // new alerts say which reading they were based on
-        java.util.regex.Matcher m = java.util.regex.Pattern
-                .compile("Based on your reading on (.+?)\\.$").matcher(alert.getMessage());
-        if (m.find()) {
-            return m.group(1);
-        }
-        // older alerts: find the reading that gives exactly this projection
-        java.time.YearMonth month = java.time.YearMonth.from(alert.getAlertDate());
-        MeterReading match = null, latest = null;
-        for (MeterReading r : readings) {
-            boolean sameMonth = java.time.YearMonth.from(r.getReadingDate()).equals(month);
-            if (!sameMonth || r.getReadingDate().isAfter(alert.getAlertDate())) {
-                continue;
-            }
-            if (latest == null || r.getReadingDate().isAfter(latest.getReadingDate())) {
-                latest = r;
-            }
-            // projection the dashboard would have shown with readings up to this one
-            List<MeterReading> upTo = new java.util.ArrayList<>();
-            for (MeterReading x : readings) {
-                if (!x.getReadingDate().isAfter(r.getReadingDate())) {
-                    upTo.add(x);
-                }
-            }
-            com.aquasense.util.UsageAnalyzer.MonthSoFar soFar =
-                    com.aquasense.util.UsageAnalyzer.usageSoFar(upTo, month);
-            double projection = com.aquasense.util.BillCalculator.projectMonthEnd(
-                    soFar.usage, soFar.daysCounted, month.lengthOfMonth());
-            if (Math.abs(projection - alert.getProjectedUsage()) < 0.06
-                    && (match == null || r.getReadingDate().isAfter(match.getReadingDate()))) {
-                match = r;
-            }
-        }
-        MeterReading used = (match != null) ? match : latest;
-        if (used == null) {
-            return "-";
-        }
-        return String.format("%s (%.0f m³)", used.getReadingDate().format(DATE), used.getReadingValue());
+        if(alert.getMessage().contains("Coverage ends ")) return alert.getMessage().substring(alert.getMessage().indexOf("Coverage ends ")+14).replace(".","");
+        java.util.regex.Matcher m=java.util.regex.Pattern.compile("Based on your reading on (.+?)\\.$").matcher(alert.getMessage());
+        return m.find()?m.group(1):"Legacy source unknown";
     }
 
     /** Loads this user's alerts (newest first) into the table. */
@@ -87,12 +52,12 @@ public class AlertHistoryController {
                             / alert.getLastMonthUsage() * 100;
                 }
                 view.addAlertRow(alert.getAlertDate().format(DATE),
-                        alert.getAlertDate().format(MONTH),
+                        alert.getUsageMonth()==null?"Unknown (legacy)":alert.getUsageMonth().format(MONTH),
                         readingBehind(alert, readings),
                         alert.getProjectedUsage(), alert.getLastMonthUsage(), increase, alert.getMessage());
             }
             if (alerts.isEmpty()) {
-                view.setCountText("No high-usage alerts yet. Good job saving water!");
+                view.setCountText("No recorded high-usage alerts. Insufficient data may prevent assessment.");
             } else {
                 view.setCountText(alerts.size() + " alert(s) found, newest first. "
                         + "An alert is saved when your projected usage is more than 30% above last month.");

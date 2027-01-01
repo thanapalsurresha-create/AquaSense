@@ -18,6 +18,30 @@ public class UsageChartView extends JFrame {
     private JLabel lblUsageDifference;
 
     private JComboBox<String> cmbPeriod;
+    private JComboBox<java.time.YearMonth> cmbEnd = new JComboBox<>();
+    private JLabel currentTitle, previousTitle, compareTitle;
+    private boolean fillingPeriods;
+    private final java.time.format.DateTimeFormatter monthFormat=java.time.format.DateTimeFormatter.ofPattern("MMM yyyy",java.util.Locale.ENGLISH);
+    public void setMonths(java.util.List<java.time.YearMonth> months) {
+        java.time.YearMonth selected=(java.time.YearMonth)cmbEnd.getSelectedItem();
+        fillingPeriods=true;
+        cmbEnd.removeAllItems();
+        for(java.time.YearMonth m:months) cmbEnd.addItem(m);
+        if(months.contains(selected)) cmbEnd.setSelectedItem(selected);
+        fillingPeriods=false;
+    }
+    public java.time.YearMonth selectedEnd() {
+        java.time.YearMonth end=(java.time.YearMonth)cmbEnd.getSelectedItem();
+        return end==null?java.time.YearMonth.now():end;
+    }
+    public void addEndListener(java.awt.event.ActionListener l) {
+        cmbEnd.addActionListener(e->{if(!fillingPeriods) l.actionPerformed(e);});
+    }
+    public void setPeriodTitles(java.time.YearMonth m) {
+        currentTitle.setText((m.equals(java.time.YearMonth.now())?"Projected ":"Full-month ")+m.format(monthFormat));
+        previousTitle.setText("Previous: "+m.minusMonths(1).format(monthFormat));
+        compareTitle.setText("Monthly change (%)");
+    }
 
     private JButton btnLineChart;
     private JButton btnBarChart;
@@ -96,7 +120,7 @@ public class UsageChartView extends JFrame {
         lblUsageDifference = new JLabel("0%");
 
         statsPanel.add(createStatsCard(
-            "This Month So Far (" + java.time.YearMonth.now().format(java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale.ENGLISH)) + ")",
+            "Projected This Month (" + java.time.YearMonth.now().format(java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale.ENGLISH)) + ")",
             lblCurrentUsage
         ));
 
@@ -106,7 +130,7 @@ public class UsageChartView extends JFrame {
         ));
 
         statsPanel.add(createStatsCard(
-            "Projected vs Last Month",
+            "Projected vs Previous Month",
             lblUsageDifference
         ));
 
@@ -118,13 +142,11 @@ public class UsageChartView extends JFrame {
         filterPanel.setOpaque(false);
 
         String[] periods = {
-            "Last 3 Months",
-            "Last 6 Months",
-            "Last 12 Months"
+            "1 Month", "3 Months", "6 Months", "12 Months", "24 Months"
         };
 
         cmbPeriod = new JComboBox<>(periods);
-        cmbPeriod.setSelectedIndex(1);
+        cmbPeriod.setSelectedIndex(2);
 
         btnLineChart = createButton(
             "Line Chart", Theme.PRIMARY
@@ -138,7 +160,16 @@ public class UsageChartView extends JFrame {
             "Refresh", Theme.TEXT_MUTED
         );
 
-        filterPanel.add(new JLabel("Select Period:"));
+        cmbEnd.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> list,Object value,int index,boolean selected,boolean focus) {
+                super.getListCellRendererComponent(list,value,index,selected,focus);
+                if(value instanceof java.time.YearMonth) setText(((java.time.YearMonth)value).format(monthFormat));
+                return this;
+            }
+        });
+        filterPanel.add(new JLabel("End month:"));
+        filterPanel.add(cmbEnd);
+        filterPanel.add(new JLabel("Period:"));
         filterPanel.add(cmbPeriod);
         filterPanel.add(btnLineChart);
         filterPanel.add(btnBarChart);
@@ -182,6 +213,7 @@ public class UsageChartView extends JFrame {
             "Back", Theme.TEXT_MUTED
         );
 
+        bottomPanel.add(new JLabel("* Partial or allocated recorded usage; missing months have no value."));
         bottomPanel.add(btnBack);
 
         contentPanel.add(bottomPanel, BorderLayout.SOUTH);
@@ -213,6 +245,9 @@ public class UsageChartView extends JFrame {
         );
 
         JLabel titleLabel = new JLabel(title);
+        if(value==lblCurrentUsage) currentTitle=titleLabel;
+        else if(value==lblPreviousUsage) previousTitle=titleLabel;
+        else compareTitle=titleLabel;
 
         titleLabel.setFont(
             new Font("Arial", Font.PLAIN, 15)
@@ -278,18 +313,17 @@ public class UsageChartView extends JFrame {
     // Update usage statistics
     public void updateStatistics(
             double currentUsage,
-            double previousUsage,
-            double projectedUsage) {
+            double previousUsage) {
 
         lblCurrentUsage.setText(
-            String.format("%.2f m3", currentUsage)
+            com.aquasense.util.UsageSummary.fmt(currentUsage,"m³")
         );
 
         lblPreviousUsage.setText(
-            String.format("%.2f m3", previousUsage)
+            com.aquasense.util.UsageSummary.fmt(previousUsage,"m³")
         );
 
-        if (previousUsage == 0 || projectedUsage == 0) {
+        if (!Double.isFinite(currentUsage) || !Double.isFinite(previousUsage) || previousUsage<=0) {
 
             lblUsageDifference.setText("N/A");
             lblUsageDifference.setForeground(Color.GRAY);
@@ -297,10 +331,8 @@ public class UsageChartView extends JFrame {
             return;
         }
 
-        // compare the projected month-end usage (not the usage so far,
-        // because the month is not finished yet)
         double difference =
-            ((projectedUsage - previousUsage)
+            ((currentUsage - previousUsage)
                 / previousUsage) * 100;
 
         lblUsageDifference.setText(

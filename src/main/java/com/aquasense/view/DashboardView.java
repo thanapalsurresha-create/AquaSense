@@ -75,7 +75,7 @@ public class DashboardView extends JFrame {
     private boolean fillingMonths = false;
 
     public DashboardView() {
-        setTitle("AquaSense - Smart Water Usage & Bill Predictor");
+        setTitle("AquaSense - Smart Water Usage & Bill Predictor"+(com.aquasense.dao.DBConnection.isDemoMode()?" [DEMO DATABASE]":""));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1060, 800);
         setLocationRelativeTo(null);
@@ -341,7 +341,7 @@ public class DashboardView extends JFrame {
     }
 
     public void setLitresPerPerson(double litres, int people, boolean aboveAverage) {
-        lcdValue.setText(String.format("%.0f L", litres));
+        lcdValue.setText(Double.isFinite(litres)?String.format("%.0f L", litres):"N/A");
         lcdValue.setForeground(aboveAverage ? Theme.DANGER_TEXT : Theme.SUCCESS);
         lcdNote.setText(String.format("%d people · Malaysia avg ≈ %.0f L", people,
                 com.aquasense.util.SmartInsights.MALAYSIA_AVERAGE_LCD));
@@ -355,6 +355,7 @@ public class DashboardView extends JFrame {
             targetBar.setValue(0);
             return;
         }
+        if(!Double.isFinite(projectedM3)){targetValue.setText("N/A"); targetNote.setText("Not enough usage data"); targetBar.setValue(0); targetValue.setForeground(Theme.TEXT_MUTED); return;}
         int percent = (int) Math.round(projectedM3 / targetM3 * 100);
         targetValue.setText(String.format("%.1f / %.0f m³", projectedM3, targetM3));
         boolean over = projectedM3 > targetM3;
@@ -400,7 +401,7 @@ public class DashboardView extends JFrame {
     }
 
     public void setUsageThisMonth(double m3) {
-        usageValue.setText(String.format("%.1f m³", m3));
+        usageValue.setText(com.aquasense.util.UsageSummary.fmt(m3,"m³"));
     }
 
     /** Small grey text under "Usage This Month", e.g. "so far (up to 3 Dec)". */
@@ -419,7 +420,7 @@ public class DashboardView extends JFrame {
     }
 
     public void setBillSoFar(double rm) {
-        billValue.setText(String.format("RM %.2f", rm));
+        billValue.setText(com.aquasense.util.UsageSummary.money(rm));
     }
 
     /** Fills the month dropdown, e.g. "December 2026", without firing the listener. */
@@ -451,27 +452,27 @@ public class DashboardView extends JFrame {
 
     /** For a finished month: the 3rd card shows the final bill instead of a projection. */
     public void setFinalMonth(double usageM3, double billRm) {
-        projectedValue.setText(String.format("RM %.2f", billRm));
-        projectedBillLabel.setText(String.format("final bill for %.1f m³ (incl. minimum charge)", usageM3));
+        projectedValue.setText(com.aquasense.util.UsageSummary.money(billRm));
+        projectedBillLabel.setText("Estimate for "+com.aquasense.util.UsageSummary.fmt(usageM3,"m³"));
     }
 
     public void setProjection(double projectedM3, double projectedBillRm) {
-        projectedValue.setText(String.format("%.1f m³", projectedM3));
-        projectedBillLabel.setText(String.format("est. bill RM %.2f", projectedBillRm));
+        projectedValue.setText(com.aquasense.util.UsageSummary.fmt(projectedM3,"m³"));
+        projectedBillLabel.setText("Est. bill "+com.aquasense.util.UsageSummary.money(projectedBillRm));
     }
 
     public void setComparison(double percentChange, double lastMonthM3) {
         String arrow = percentChange >= 0 ? "▲" : "▼";
         compareValue.setText(String.format("%s %.0f%%", arrow, Math.abs(percentChange)));
         compareValue.setForeground(percentChange > 0 ? Theme.DANGER : Theme.SUCCESS);
-        lastMonthLabel.setText(String.format("last month %.1f m³", lastMonthM3));
+        lastMonthLabel.setText("Previous: "+com.aquasense.util.UsageSummary.fmt(lastMonthM3,"m³"));
     }
 
     /** Used when there is no reading this month yet, so a comparison is not possible. */
     public void setComparisonUnavailable(double lastMonthM3) {
         compareValue.setText("–");
         compareValue.setForeground(Theme.TEXT_MUTED);
-        lastMonthLabel.setText(String.format("last month %.1f m³", lastMonthM3));
+        lastMonthLabel.setText("Previous: "+com.aquasense.util.UsageSummary.fmt(lastMonthM3,"m³"));
     }
 
     /** Shows the step-by-step guide for new users. */
@@ -503,7 +504,7 @@ public class DashboardView extends JFrame {
             + "if you keep using water at the same speed, and the estimated bill.</li>"
             + "<li><b>vs Last Month</b> - red &#9650; means you are using more than last month, "
             + "green &#9660; means less.</li>"
-            + "<li><b>Show month</b> - choose an older month to see its real usage and final bill.</li>"
+            + "<li><b>Show month</b> - choose an older month to see its available usage and estimated bill (full coverage required).</li>"
             + "</ul>"
 
             + "<h3 style='color:#22d3ee'>How your bill is calculated</h3>"
@@ -537,7 +538,7 @@ public class DashboardView extends JFrame {
             + "<ul>"
             + "<li><b>Usage Charts</b> - your usage month by month (line or bar chart).</li>"
             + "<li><b>PDF Report</b> - a monthly summary you can save as a PDF.</li>"
-            + "<li><b>Profile</b> - change your name, household size, state and last month's usage. "
+            + "<li><b>Profile</b> - change your name, household size and dated baseline; state is locked once readings exist. "
             + "Your state decides which water tariff is used.</li>"
             + "</ul>"
 

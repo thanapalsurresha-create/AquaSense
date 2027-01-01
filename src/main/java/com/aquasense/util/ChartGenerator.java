@@ -25,7 +25,7 @@ public class ChartGenerator {
                 : usageData.entrySet()) {
 
             dataset.addValue(
-                entry.getValue(),
+                (Number)entry.getValue(),
                 "Water Usage",
                 entry.getKey()
             );
